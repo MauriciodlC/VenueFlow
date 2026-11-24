@@ -1,22 +1,54 @@
 using Microsoft.EntityFrameworkCore;
 using VenueFlow.Domain.Venues;
+using VenueFlow.Infrastructure.Accounts;
 using VenueFlow.Infrastructure.Persistence;
 
 namespace VenueFlow.Infrastructure.Seeding;
 
 /// <summary>Outcome of one seed run.</summary>
-public sealed record SeedResult(int VenuesAdded, int VenuesAlreadyPresent);
+public sealed record SeedResult(int AccountsAdded, int AccountsAlreadyPresent, int VenuesAdded, int VenuesAlreadyPresent);
 
 /// <summary>
-/// Inserts the demo venues that are not in the database yet. Running it twice
-/// changes nothing; rows that already exist are left as they are, so to start
-/// over reset the database (<c>docker compose down -v</c>) and seed again.
+/// Inserts the demo accounts and venues (with their room schedules) that are
+/// not in the database yet.
+/// Running it twice changes nothing; rows that already exist are left as they
+/// are (including their passwords), so to start over reset the database
+/// (<c>scripts/dev.sh reset</c>) and seed again.
 /// </summary>
 public static class DemoSeeder
 {
-    public static async Task<SeedResult> SeedAsync(VenueFlowDbContext db, CancellationToken cancellationToken = default)
+    public static async Task<SeedResult> SeedAsync(
+        VenueFlowDbContext db,
+        AccountPasswords passwords,
+        string? demoPassword,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(passwords);
+
+        var accounts = DemoAccounts.Build();
+        var accountIds = accounts.Select(account => account.Id).ToList();
+        var existingAccounts = await db.Users
+            .Where(account => accountIds.Contains(account.Id))
+            .Select(account => account.Id)
+            .ToListAsync(cancellationToken);
+        var newAccounts = accounts.Where(account => !existingAccounts.Contains(account.Id)).ToList();
+
+        if (newAccounts.Count > 0)
+        {
+            if (string.IsNullOrWhiteSpace(demoPassword))
+            {
+                throw new InvalidOperationException(
+                    "Demo:Password is not set. scripts/dev.sh setup generates one in infra/compose/.env (DEMO_PASSWORD).");
+            }
+
+            foreach (var account in newAccounts)
+            {
+                passwords.Set(account, demoPassword);
+            }
+
+            db.Users.AddRange(newAccounts);
+        }
 
         var demo = DemoVenues.Build();
         var ids = demo.Select(venue => venue.Id).ToList();
@@ -26,13 +58,39 @@ public static class DemoSeeder
             .ToListAsync(cancellationToken);
 
         var missing = SelectMissing(demo, existing);
-        if (missing.Count > 0)
+        db.Venues.AddRange(missing);
+
+        // Demo rooms without a schedule get the demo one, including rooms seeded
+        // before schedules existed. A schedule the host has saved is kept.
+        var schedules = DemoSchedules.Build();
+        var scheduleRoomIds = schedules.Keys.ToList();
+        var storedRooms = await db.Rooms
+            .Where(room => scheduleRoomIds.Contains(room.Id))
+            .Select(room => room.Id)
+            .ToListAsync(cancellationToken);
+        var scheduledRooms = await db.RoomSchedules
+            .Where(schedule => scheduleRoomIds.Contains(schedule.RoomId))
+            .Select(schedule => schedule.RoomId)
+            .ToListAsync(cancellationToken);
+        var newSchedules = storedRooms
+            .Concat(missing.SelectMany(venue => venue.Rooms).Select(room => room.Id))
+            .Distinct()
+            .Except(scheduledRooms)
+            .Where(schedules.ContainsKey)
+            .Select(roomId => schedules[roomId])
+            .ToList();
+        db.RoomSchedules.AddRange(newSchedules);
+
+        if (newAccounts.Count > 0 || missing.Count > 0 || newSchedules.Count > 0)
         {
-            db.Venues.AddRange(missing);
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return new SeedResult(missing.Count, demo.Count - missing.Count);
+        return new SeedResult(
+            newAccounts.Count,
+            accounts.Count - newAccounts.Count,
+            missing.Count,
+            demo.Count - missing.Count);
     }
 
     /// <summary>Returns the venues whose id is not in <paramref name="existingIds"/>, in seed order.</summary>

@@ -75,7 +75,7 @@ flowchart LR
 | Week | Focus | Status |
 |---|---|---|
 | Week 1 | **Domain design, Vue/.NET scaffolding** — Add domain design docs and Vue 3 app shell, bootstrap ASP.NET Core API with health route, EF Core and Compose, seed demo venues with IANA timezones and document setup | ✅ Done |
-| Week 2 | **Host listings & schedules** — Add host accounts, venue drafts and publication workflow, add opening rules, schedule exceptions and DST-safe slots, add Vue host calendar with closures and capacity | Planned |
+| Week 2 | **Host listings & schedules** — Add host accounts, venue drafts and publication workflow, add opening rules, schedule exceptions and DST-safe slots, add Vue host calendar with closures and capacity | ✅ Done |
 | Week 3 | **Pricing, holds & booking** — Add price rules, service fees and quote snapshots, add transactional holds and idempotent confirmation, add Vue booking review with hold countdown | Planned |
 | Week 4 | **Cancellations & host operations** — Add cancellation windows and simulated refunds, add host dashboard for upcoming bookings and check-ins | Planned |
 | Week 5 | **AI search & staging** — Parse search intent into validated, editable filters, add hold-expiry cleanup and outbox relay, deploy staging with HTTPS and secrets | Planned |
@@ -97,6 +97,7 @@ Details, demo data and tests: [docs/setup/getting-started.md](docs/setup/getting
 ## Documentation
 
 - [Getting started](docs/setup/getting-started.md)
+- [Host onboarding and accessibility labels](docs/hosts/onboarding.md)
 - [Personas](docs/domain/personas.md)
 - [Capacity invariants](docs/domain/capacity-invariants.md)
 - [ADR 0001: Vue + .NET modular monolith](docs/adr/0001-vue-dotnet-modular-monolith.md)
