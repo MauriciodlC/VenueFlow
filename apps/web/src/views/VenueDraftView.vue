@@ -184,6 +184,11 @@ async function submitForReview() {
       </RouterLink>
     </p>
     <h1>{{ isNew ? 'New venue' : form.name || 'Venue' }}</h1>
+    <p v-if="draft && draft.rooms.length > 0">
+      <RouterLink :to="{ name: 'host-venue-calendar', params: { id: draft.id } }">
+        Opening hours and calendar
+      </RouterLink>
+    </p>
 
     <p v-if="loading">
       Loading…

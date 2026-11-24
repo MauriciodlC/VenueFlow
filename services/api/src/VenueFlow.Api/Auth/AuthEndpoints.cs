@@ -27,7 +27,7 @@ internal static class AuthEndpoints
             .Produces<SessionUser>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
-        auth.MapPost("/logout", LogoutAsync)
+        auth.MapPost("/logout", (Delegate)LogoutAsync)
             .WithName("Logout")
             .WithSummary("End the session")
             .Produces(StatusCodes.Status204NoContent);

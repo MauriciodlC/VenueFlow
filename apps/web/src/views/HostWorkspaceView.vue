@@ -67,6 +67,9 @@ onMounted(async () => {
           <th scope="col">
             Status
           </th>
+          <th scope="col">
+            <span class="visually-hidden">Calendar</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -85,6 +88,15 @@ onMounted(async () => {
             <span :class="['status', `status-${venue.status.toLowerCase()}`]">
               {{ statusLabels[venue.status] }}
             </span>
+          </td>
+          <td>
+            <RouterLink
+              v-if="venue.roomCount > 0"
+              :to="{ name: 'host-venue-calendar', params: { id: venue.id } }"
+              :aria-label="`Calendar for ${venue.name}`"
+            >
+              Calendar
+            </RouterLink>
           </td>
         </tr>
       </tbody>

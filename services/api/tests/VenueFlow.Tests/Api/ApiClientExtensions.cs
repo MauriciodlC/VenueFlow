@@ -45,7 +45,7 @@ internal static class ApiClientExtensions
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/host/venues/{id}") { Content = JsonContent.Create(body) };
         if (ifMatch is not null)
         {
-            request.Headers.IfMatch.Add(EntityTagHeaderValue.Parse(ifMatch));
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         }
 
         return await client.SendAsync(request);
@@ -56,7 +56,7 @@ internal static class ApiClientExtensions
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/host/venues/{id}/submit");
         if (ifMatch is not null)
         {
-            request.Headers.IfMatch.Add(EntityTagHeaderValue.Parse(ifMatch));
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         }
 
         return await client.SendAsync(request);

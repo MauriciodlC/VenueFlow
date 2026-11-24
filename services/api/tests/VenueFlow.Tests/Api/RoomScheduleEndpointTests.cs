@@ -168,6 +168,42 @@ public sealed class RoomScheduleEndpointTests(SeededApiFactory factory) : IClass
     }
 
     [Fact]
+    public async Task Slots_across_both_madrid_clock_changes_follow_the_dst_policy()
+    {
+        using var host = await factory.SignedInClientAsync(Host);
+        var (venueId, _) = await host.CreateCompleteDraftAsync("Night owl studio");
+        var roomId = (await host.ReadVenueAsync(venueId)).Venue.Rooms.Single().Id;
+        var nights = new { rules = new[] { new { weekday = "sunday", startLocal = "00:00", endLocal = "05:00", slotMinutes = 60 } } };
+        using (var saved = await host.PutScheduleAsync(venueId, roomId, nights, "\"0\""))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        }
+
+        // Sunday 29 March 2026: 02:00 does not exist in Madrid.
+        var spring = await host.GetFromJsonAsync<RoomSlotsResponse>($"{SlotsPath(venueId, roomId)}?from=2026-03-29&to=2026-03-29");
+        Assert.Equal(
+            new[] { ("00:00", "+01:00", "2026-03-28T23:00:00Z"), ("01:00", "+01:00", "2026-03-29T00:00:00Z"), ("03:00", "+02:00", "2026-03-29T01:00:00Z"), ("04:00", "+02:00", "2026-03-29T02:00:00Z") },
+            spring!.Slots.Select(SlotSummary));
+        var gap = Assert.Single(spring.Skipped);
+        Assert.Equal(("02:00", "03:00", "nonexistent_local_time"), (gap.LocalStart, gap.LocalEnd, gap.Reason));
+
+        // Sunday 25 October 2026: 02:00-03:00 happens twice; only its first occurrence is sold.
+        var autumn = await host.GetFromJsonAsync<RoomSlotsResponse>($"{SlotsPath(venueId, roomId)}?from=2026-10-25&to=2026-10-25");
+        Assert.Equal(
+            new[]
+            {
+                ("00:00", "+02:00", "2026-10-24T22:00:00Z"),
+                ("01:00", "+02:00", "2026-10-24T23:00:00Z"),
+                ("02:00", "+02:00", "2026-10-25T00:00:00Z"),
+                ("03:00", "+01:00", "2026-10-25T02:00:00Z"),
+                ("04:00", "+01:00", "2026-10-25T03:00:00Z"),
+            },
+            autumn!.Slots.Select(SlotSummary));
+        Assert.Empty(autumn.Skipped);
+        Assert.All(autumn.Slots.Zip(autumn.Slots.Skip(1)), pair => Assert.True(pair.First.EndUtc <= pair.Second.StartUtc));
+    }
+
+    [Fact]
     public async Task A_fixed_offset_venue_lists_slots_in_its_own_offset()
     {
         using var host = await factory.SignedInClientAsync(Host);
@@ -281,6 +317,9 @@ public sealed class RoomScheduleEndpointTests(SeededApiFactory factory) : IClass
 
     private static string SchedulePath(Guid venueId, Guid roomId) => $"/api/host/venues/{venueId}/rooms/{roomId}/schedule";
 
+    private static (string Start, string Offset, string StartUtc) SlotSummary(SlotResponse slot) =>
+        (slot.LocalStart, slot.UtcOffset, slot.StartUtc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture));
+
     private static string SlotsPath(Guid venueId, Guid roomId) => $"/api/host/venues/{venueId}/rooms/{roomId}/slots";
 
     private static IEnumerable<Func<HttpClient, Task<HttpResponseMessage>>> EveryRoute(Guid venueId, Guid roomId) =>
@@ -302,7 +341,7 @@ internal static class ScheduleClientExtensions
         };
         if (ifMatch is not null)
         {
-            request.Headers.IfMatch.Add(EntityTagHeaderValue.Parse(ifMatch));
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         }
 
         return await client.SendAsync(request);

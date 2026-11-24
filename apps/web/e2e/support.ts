@@ -3,6 +3,14 @@ import { expect, type Page } from '@playwright/test'
 /** Fixed ids from services/api/src/VenueFlow.Infrastructure/Seeding/DemoVenues.cs. */
 export const demoVenues = {
   riversideStudio: '5e0a1d7c-3b2f-4a8e-9c61-0d4f7b2a9e01',
+  /** America/Bogota: a fixed offset, no daylight-saving time. */
+  harborLoft: '5e0a1d7c-3b2f-4a8e-9c61-0d4f7b2a9e02',
+} as const
+
+/** Fixed room ids from DemoVenues.cs / DemoSchedules.cs. */
+export const demoRooms = {
+  workshopHall: '5e0a1d7c-3b2f-4a8e-9c61-0d4f7b2a9e11',
+  mainLoft: '5e0a1d7c-3b2f-4a8e-9c61-0d4f7b2a9e21',
 } as const
 
 export const demoAccounts = {

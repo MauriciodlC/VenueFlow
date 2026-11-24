@@ -78,3 +78,7 @@ This installs Chromium for Playwright if needed and runs `apps/web/e2e/` against
 - check the seeded venue is still published and unchanged for its owner.
 
 Each run adds one new draft (named `E2E studio <timestamp>`) to the demo host. `scripts/dev.sh reset` and `setup` clear them. CI runs the same tests against PostgreSQL and Redis in the `e2e` job and keeps the HTML report as an artifact.
+
+## Opening hours and calendar
+
+Once a venue has rooms, **Calendar** (in the host workspace, or *Opening hours and calendar* on the venue page) shows each room's week in the venue's timezone, with clock changes, closures and capacity limits. How local times become UTC slots, including daylight-saving nights, is described in [Time handling](../inventory/time-handling.md).

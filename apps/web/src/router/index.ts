@@ -44,6 +44,12 @@ export const router = createRouter({
       meta: { title: 'Edit venue', roles: ['host'] },
     },
     {
+      path: '/host/venues/:id/calendar',
+      name: 'host-venue-calendar',
+      component: () => import('@/views/RoomCalendarView.vue'),
+      meta: { title: 'Calendar', roles: ['host'] },
+    },
+    {
       path: '/admin',
       name: 'admin',
       component: () => import('@/views/AdminView.vue'),

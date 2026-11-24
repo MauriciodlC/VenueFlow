@@ -87,7 +87,7 @@ test.describe('host venue drafts', () => {
 
     const row = page.getByRole('row').filter({ hasText: 'Riverside Makers Studio' })
     await expect(row).toContainText('Published')
-    await row.getByRole('link', { name: 'Riverside Makers Studio' }).click()
+    await row.getByRole('link', { name: 'Riverside Makers Studio', exact: true }).click()
     await expect(page.getByText('This venue is published, so it can no longer be edited here.')).toBeVisible()
     await expect(page.locator('input[name="name"]')).toHaveValue('Riverside Makers Studio')
   })

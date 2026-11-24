@@ -217,3 +217,145 @@ button.small {
   padding: 0.2rem 0.6rem;
   font-size: 0.85rem;
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.calendar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+}
+
+.calendar-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+.week-nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.timezone-note {
+  margin-top: 1rem;
+}
+
+.calendar-week {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(7rem, 1fr));
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.calendar-day {
+  background: #ffffff;
+  border: 1px solid #d9dee5;
+  border-radius: 6px;
+  padding: 0.5rem;
+  min-height: 8rem;
+}
+
+.calendar-day h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.slot-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.slot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 4px;
+  background: #eff4ff;
+}
+
+.slot-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.slot-offset {
+  color: #52606d;
+}
+
+.slot-limited {
+  background: #fef0c7;
+}
+
+.slot-skipped {
+  background: #f2f4f7;
+  color: #52606d;
+  font-style: italic;
+}
+
+.day-exception {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.day-exception-closure {
+  color: #b42318;
+}
+
+.day-exception-capacity_limit {
+  color: #93370d;
+}
+
+.calendar-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.5rem;
+}
+
+.exception-list li {
+  margin-bottom: 0.4rem;
+}
+
+button.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.exception-form legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.choice-row,
+.time-row {
+  display: flex;
+  gap: 1rem;
+}
+
+form label.inline,
+.choice-row label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
