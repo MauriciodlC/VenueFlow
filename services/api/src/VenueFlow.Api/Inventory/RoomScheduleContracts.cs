@@ -162,7 +162,7 @@ internal static class ScheduleWire
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
-    private static DayOfWeek ParseWeekday(string? value)
+    public static DayOfWeek ParseWeekday(string? value)
     {
         var name = value?.Trim().ToLowerInvariant();
         foreach (var day in Enum.GetValues<DayOfWeek>())
@@ -183,19 +183,19 @@ internal static class ScheduleWire
         _ => throw new DomainException("exception_kind_invalid", "Exception kind must be closure or capacity_limit."),
     };
 
-    private static DateOnly ParseDate(string? value, string field) =>
+    public static DateOnly ParseDate(string? value, string field) =>
         DateOnly.TryParseExact(value?.Trim(), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date
             : throw new DomainException($"{field}_invalid", $"{field} must be a date like 2026-03-29.");
 
-    private static TimeOnly ParseTime(string? value, string field) =>
+    public static TimeOnly ParseTime(string? value, string field) =>
         TimeOnly.TryParseExact(value?.Trim(), TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
             ? time
             : throw new DomainException($"{field}_invalid", $"{field} must be a local time like 09:30.");
 
-    private static TimeOnly? ParseOptionalTime(string? value, string field) =>
+    public static TimeOnly? ParseOptionalTime(string? value, string field) =>
         string.IsNullOrWhiteSpace(value) ? null : ParseTime(value, field);
 
     // Monday first, as the host calendar shows the week.
-    private static int WeekdayOrder(DayOfWeek weekday) => ((int)weekday + 6) % 7;
+    public static int WeekdayOrder(DayOfWeek weekday) => ((int)weekday + 6) % 7;
 }

@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using VenueFlow.Api.Auth;
+using VenueFlow.Api.Discovery;
 using VenueFlow.Api.Health;
 using VenueFlow.Api.Inventory;
+using VenueFlow.Api.Pricing;
 using VenueFlow.Api.Venues;
 using VenueFlow.Infrastructure;
 using VenueFlow.Infrastructure.Accounts;
@@ -105,6 +107,9 @@ app.MapGet("/api/info", () => new ServiceInfo("venueflow-api", ServiceInfo.Curre
 app.MapAuthEndpoints();
 app.MapHostVenueEndpoints();
 app.MapRoomScheduleEndpoints();
+app.MapHostPricingEndpoints();
+app.MapDiscoveryEndpoints();
+app.MapQuoteEndpoints();
 
 await app.RunAsync();
 

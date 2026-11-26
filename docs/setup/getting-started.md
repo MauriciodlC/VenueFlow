@@ -20,7 +20,7 @@ This:
 
 1. creates `infra/compose/.env` from `.env.example` with random PostgreSQL and demo-account passwords, if it does not exist yet (the file is git-ignored);
 2. starts PostgreSQL and Redis and waits until both are healthy;
-3. runs `dotnet run --project services/api/src/VenueFlow.Api -- seed`, which applies pending EF Core migrations, inserts the demo accounts, venues and room schedules and exits.
+3. runs `dotnet run --project services/api/src/VenueFlow.Api -- seed`, which applies pending EF Core migrations, inserts the demo accounts, venues, room schedules and pricing and exits.
 
 Running it again is safe: containers that are already up stay up, applied migrations are skipped and existing demo venues are left alone.
 
@@ -63,6 +63,17 @@ Ids are fixed GUIDs, which makes the seed idempotent and lets tests and demo scr
 
 A demo room without a schedule gets this one on the next `seed`, including databases seeded before schedules existed; a schedule a host has saved is never overwritten.
 
+### Pricing
+
+`DemoPricing.cs` prices every demo slot, so search and quotes work straight after `seed`. Rates are per guest per hour; rules are tried top to bottom and the first one that covers the whole slot wins.
+
+| Venue | Currency | Rules (in order) | Service fee | Demo tax |
+|---|---|---|---|---|
+| Riverside Makers Studio | EUR | Workshop Hall Mon–Fri 16:00–18:00 €14.50; Workshop Hall Mon–Fri €12.00; Workshop Hall Sat €15.00; Quiet Room €9.50 | 8% + €0.50 | VAT (demo) 21% |
+| Harbor Coworking Loft | COP | Main Loft Sat COP 30,000; Main Loft COP 25,000; Meeting Pod COP 45,000 | 5% | IVA (demo) 19% |
+
+Example: Workshop Hall, a weekday 09:00–10:00 slot for 3 guests = €36.00 + €3.38 fee + €8.27 VAT (demo) = €47.65. Every amount is an integer number of minor units, and each line is rounded half up once. The tax lines are demo values, not real tax advice. As with schedules, a demo venue without pricing gets this on the next `seed`; pricing a host has saved is kept.
+
 ### Accounts
 
 `seed` also creates one account per role from `DemoAccounts.cs`, with fixed ids and `@example.test` addresses that cannot receive mail:
@@ -98,13 +109,22 @@ Open http://127.0.0.1:5173/sign-in, pick a demo account (fills in the email) and
 | `PUT /api/host/venues/{id}` | owner | replace details and rooms; needs `If-Match` |
 | `GET /api/host/venues/{id}/preview` | owner | the guest view (no street address) + fields still missing |
 | `POST /api/host/venues/{id}/submit` | owner | Draft → InReview; needs `If-Match` |
+| `GET /api/host/venues/{id}/pricing` | owner | currency, ordered price rules, service fee and demo tax + `ETag` (`"0"` before the first save) |
+| `PUT /api/host/venues/{id}/pricing` | owner | replace the whole pricing; needs `If-Match` |
+| `GET /api/venues?city=&date=&guests=&page=&pageSize=` | anyone | published venues only, name order, paginated; with `date`, only venues with a bookable, priced slot that day |
+| `GET /api/venues/cities` | anyone | cities with a published venue |
+| `GET /api/venues/{id}` | anyone | a published venue and its rooms (`404` for drafts) |
+| `GET /api/venues/{id}/availability?date=&guests=` | anyone | per room, future slots with enough seats and their per-guest hourly rate |
+| `POST /api/quotes/preview` | anyone | price breakdown for `venueId`, `roomId`, `startUtc`, `partySize`; nothing stored |
+| `POST /api/quotes` | guest | the same, saved as an immutable quote snapshot valid for 15 minutes → `201` |
+| `GET /api/quotes/{id}` | guest | one of the caller's own quotes (`404` for anyone else's) |
 
-Another host's venue answers `404`, the same as an unknown id. Writes without `If-Match` get `428`; a stale ETag gets `412 revision_mismatch`, so two editors cannot silently overwrite each other. Errors are Problem Details with a stable `code` (e.g. `venue_incomplete`, `venue_not_editable`).
+Another host's venue answers `404`, the same as an unknown id. Writes without `If-Match` get `428`; a stale ETag gets `412 revision_mismatch`, so two editors cannot silently overwrite each other. Errors are Problem Details with a stable `code` (e.g. `venue_incomplete`, `venue_not_editable`, `slot_not_offered`, `price_unavailable`). A quote request has no price field: the server prices only slots the room's schedule offers, from the venue's stored rules.
 
 ## Tests
 
 ```bash
-cd services/api && dotnet test VenueFlow.sln          # domain, seed, schema, auth, host-venue and schedule API tests
+cd services/api && dotnet test VenueFlow.sln          # domain, seed, schema, auth, host-venue, schedule, pricing and discovery API tests
 pnpm install && pnpm test                             # Vue component and unit tests
 scripts/dev.sh e2e                                    # Playwright E2E against the running API (needs setup + api)
 ```

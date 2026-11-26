@@ -2,7 +2,6 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using VenueFlow.Infrastructure.Persistence;
@@ -60,7 +59,7 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_users_email");
 
-                    b.ToTable("users", t =>
+                    b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("ck_users_role", "role IN ('Guest', 'Host', 'Staff', 'Admin')");
                         });
@@ -100,7 +99,7 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_inventory_slots_room_id_start_utc");
 
-                    b.ToTable("inventory_slots", t =>
+                    b.ToTable("inventory_slots", null, t =>
                         {
                             t.HasCheckConstraint("ck_inventory_slots_interval", "end_utc > start_utc");
 
@@ -140,7 +139,7 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("RoomId", "Weekday")
                         .HasDatabaseName("ix_opening_rules_room_id_weekday");
 
-                    b.ToTable("opening_rules", t =>
+                    b.ToTable("opening_rules", null, t =>
                         {
                             t.HasCheckConstraint("ck_opening_rules_slot_minutes", "slot_minutes BETWEEN 15 AND 720");
 
@@ -210,13 +209,271 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("RoomId", "Date")
                         .HasDatabaseName("ix_schedule_exceptions_room_id_date");
 
-                    b.ToTable("schedule_exceptions", t =>
+                    b.ToTable("schedule_exceptions", null, t =>
                         {
                             t.HasCheckConstraint("ck_schedule_exceptions_capacity", "(kind = 'Closure' AND capacity IS NULL) OR (kind = 'CapacityLimit' AND capacity BETWEEN 1 AND 1000)");
 
                             t.HasCheckConstraint("ck_schedule_exceptions_kind", "kind IN ('Closure', 'CapacityLimit')");
 
                             t.HasCheckConstraint("ck_schedule_exceptions_window", "(start_local IS NULL AND end_local IS NULL) OR (start_local IS NOT NULL AND end_local IS NOT NULL AND end_local > start_local)");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Pricing.PriceRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<TimeOnly?>("EndLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_local");
+
+                    b.Property<long>("HourlyRateMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("hourly_rate_minor");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("label");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<TimeOnly?>("StartLocal")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_local");
+
+                    b.Property<Guid>("VenueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venue_id");
+
+                    b.Property<int>("WeekdayMask")
+                        .HasColumnType("integer")
+                        .HasColumnName("weekday_mask");
+
+                    b.HasKey("Id")
+                        .HasName("pk_price_rules");
+
+                    b.HasIndex("RoomId")
+                        .HasDatabaseName("ix_price_rules_room_id");
+
+                    b.HasIndex("VenueId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ux_price_rules_venue_id_position");
+
+                    b.ToTable("price_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_price_rules_hourly_rate", "hourly_rate_minor BETWEEN 0 AND 10000000");
+
+                            t.HasCheckConstraint("ck_price_rules_position", "position >= 0");
+
+                            t.HasCheckConstraint("ck_price_rules_weekday_mask", "weekday_mask BETWEEN 0 AND 127");
+
+                            t.HasCheckConstraint("ck_price_rules_window", "(start_local IS NULL AND end_local IS NULL) OR (start_local IS NOT NULL AND end_local IS NOT NULL AND end_local > start_local)");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Pricing.QuoteSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<long>("HourlyRateMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("hourly_rate_minor");
+
+                    b.Property<DateOnly>("LocalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("local_date");
+
+                    b.Property<TimeOnly>("LocalEnd")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("local_end");
+
+                    b.Property<TimeOnly>("LocalStart")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("local_start");
+
+                    b.Property<int>("PartySize")
+                        .HasColumnType("integer")
+                        .HasColumnName("party_size");
+
+                    b.Property<Guid>("PriceRuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_rule_id");
+
+                    b.Property<string>("PriceRuleLabel")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("price_rule_label");
+
+                    b.Property<int>("PricingRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("pricing_revision");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("room_id");
+
+                    b.Property<int>("ServiceFeeBasisPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("service_fee_basis_points");
+
+                    b.Property<long>("ServiceFeeFixedMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("service_fee_fixed_minor");
+
+                    b.Property<long>("ServiceFeeMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("service_fee_minor");
+
+                    b.Property<DateTimeOffset>("SlotEndUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("slot_end_utc");
+
+                    b.Property<int>("SlotMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot_minutes");
+
+                    b.Property<DateTimeOffset>("SlotStartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("slot_start_utc");
+
+                    b.Property<long>("SubtotalMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("subtotal_minor");
+
+                    b.Property<string>("TaxLabel")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tax_label");
+
+                    b.Property<long>("TaxMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tax_minor");
+
+                    b.Property<int>("TaxRateBasisPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("tax_rate_basis_points");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone_id");
+
+                    b.Property<long>("TotalMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_minor");
+
+                    b.Property<Guid>("VenueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venue_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quote_snapshots");
+
+                    b.HasIndex("RoomId")
+                        .HasDatabaseName("ix_quote_snapshots_room_id");
+
+                    b.HasIndex("VenueId")
+                        .HasDatabaseName("ix_quote_snapshots_venue_id");
+
+                    b.HasIndex("GuestId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_quote_snapshots_guest_id_created_at_utc");
+
+                    b.ToTable("quote_snapshots", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_quote_snapshots_amounts", "hourly_rate_minor >= 0 AND subtotal_minor >= 0 AND service_fee_minor >= 0 AND tax_minor >= 0");
+
+                            t.HasCheckConstraint("ck_quote_snapshots_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_quote_snapshots_expiry", "expires_at_utc > created_at_utc");
+
+                            t.HasCheckConstraint("ck_quote_snapshots_party_size", "party_size BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("ck_quote_snapshots_slot", "slot_end_utc > slot_start_utc AND slot_minutes > 0");
+
+                            t.HasCheckConstraint("ck_quote_snapshots_total", "total_minor = subtotal_minor + service_fee_minor + tax_minor");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Pricing.VenuePricing", b =>
+                {
+                    b.Property<Guid>("VenueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venue_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<int>("ServiceFeeBasisPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("service_fee_basis_points");
+
+                    b.Property<long>("ServiceFeeFixedMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("service_fee_fixed_minor");
+
+                    b.Property<string>("TaxLabel")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tax_label");
+
+                    b.Property<int>("TaxRateBasisPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("tax_rate_basis_points");
+
+                    b.HasKey("VenueId")
+                        .HasName("pk_venue_pricing");
+
+                    b.ToTable("venue_pricing", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_venue_pricing_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_venue_pricing_service_fee", "service_fee_basis_points BETWEEN 0 AND 3000 AND service_fee_fixed_minor BETWEEN 0 AND 1000000");
+
+                            t.HasCheckConstraint("ck_venue_pricing_tax_rate", "tax_rate_basis_points BETWEEN 0 AND 5000");
                         });
                 });
 
@@ -247,7 +504,7 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_rooms_venue_id_name");
 
-                    b.ToTable("rooms", t =>
+                    b.ToTable("rooms", null, t =>
                         {
                             t.HasCheckConstraint("ck_rooms_capacity_range", "capacity BETWEEN 1 AND 1000");
                         });
@@ -312,7 +569,10 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                     b.HasIndex("HostId")
                         .HasDatabaseName("ix_venues_host_id");
 
-                    b.ToTable("venues", t =>
+                    b.HasIndex("Status", "City", "Name")
+                        .HasDatabaseName("ix_venues_status_city_name");
+
+                    b.ToTable("venues", null, t =>
                         {
                             t.HasCheckConstraint("ck_venues_status", "status IN ('Draft', 'InReview', 'Published')");
                         });
@@ -358,6 +618,56 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_schedule_exceptions_room_schedules_room_id");
                 });
 
+            modelBuilder.Entity("VenueFlow.Domain.Pricing.PriceRule", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Venues.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_price_rules_rooms_room_id");
+
+                    b.HasOne("VenueFlow.Domain.Pricing.VenuePricing", null)
+                        .WithMany("Rules")
+                        .HasForeignKey("VenueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_price_rules_venue_pricing_venue_id");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Pricing.QuoteSnapshot", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_quote_snapshots_users_guest_id");
+
+                    b.HasOne("VenueFlow.Domain.Venues.Room", null)
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_quote_snapshots_rooms_room_id");
+
+                    b.HasOne("VenueFlow.Domain.Venues.Venue", null)
+                        .WithMany()
+                        .HasForeignKey("VenueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_quote_snapshots_venues_venue_id");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Pricing.VenuePricing", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Venues.Venue", null)
+                        .WithOne()
+                        .HasForeignKey("VenueFlow.Domain.Pricing.VenuePricing", "VenueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_venue_pricing_venues_venue_id");
+                });
+
             modelBuilder.Entity("VenueFlow.Domain.Venues.Room", b =>
                 {
                     b.HasOne("VenueFlow.Domain.Venues.Venue", null)
@@ -382,6 +692,11 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Exceptions");
 
+                    b.Navigation("Rules");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Pricing.VenuePricing", b =>
+                {
                     b.Navigation("Rules");
                 });
 

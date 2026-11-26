@@ -20,6 +20,12 @@ export const router = createRouter({
       meta: { title: 'Find a space' },
     },
     {
+      path: '/venues/:id',
+      name: 'venue',
+      component: () => import('@/views/VenueView.vue'),
+      meta: { title: 'Venue' },
+    },
+    {
       path: '/me/bookings',
       name: 'my-bookings',
       component: () => import('@/views/MyBookingsView.vue'),

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VenueFlow.Domain.Accounts;
 using VenueFlow.Domain.Inventory;
+using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
 
 namespace VenueFlow.Infrastructure.Persistence;
@@ -16,6 +17,12 @@ public sealed class VenueFlowDbContext(DbContextOptions<VenueFlowDbContext> opti
     public DbSet<RoomSchedule> RoomSchedules => Set<RoomSchedule>();
 
     public DbSet<InventorySlot> InventorySlots => Set<InventorySlot>();
+
+    public DbSet<VenuePricing> VenuePricing => Set<VenuePricing>();
+
+    public DbSet<PriceRule> PriceRules => Set<PriceRule>();
+
+    public DbSet<QuoteSnapshot> QuoteSnapshots => Set<QuoteSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
