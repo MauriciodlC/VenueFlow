@@ -13,6 +13,7 @@ internal static class ApiProblems
     {
         "venue_not_editable",
         "venue_status_transition_invalid",
+        "currency_mismatch",
     };
 
     public static IResult Problem(int status, string code, string detail) =>

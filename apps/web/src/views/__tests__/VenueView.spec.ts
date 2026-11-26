@@ -151,6 +151,36 @@ describe('VenueView', () => {
     expect(wrapper.find('aside button').exists()).toBe(false)
   })
 
+  it('sends the shown currency when saving and re-prices after a currency change', async () => {
+    const saves: unknown[] = []
+    const yen = { ...price, currency: 'JPY', currencyExponent: 0, hourlyRateMinor: 1800, subtotalMinor: 5400, serviceFeeMinor: 482, taxMinor: 1235, totalMinor: 7117, pricingRevision: 2 }
+    let previews = 0
+    api({
+      '/api/quotes/preview': () => {
+        previews++
+        return json(200, previews === 1 ? preview : { ...preview, price: yen })
+      },
+      '/api/quotes': (init) => {
+        saves.push(JSON.parse(String(init?.body)))
+        return json(409, { code: 'currency_mismatch', detail: 'This venue now prices in JPY, not EUR. Review the new price before continuing.' })
+      },
+    })
+    const session = useSessionStore()
+    session.user = { id: 'g1', email: 'guest@example.test', displayName: 'Gina Guest', role: 'guest' }
+    const { wrapper } = await mountAt('/venues/v1?date=2026-12-01&guests=3')
+    await flushPromises()
+    await wrapper.get('.slot-choice').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('aside button').trigger('click')
+    await flushPromises()
+
+    expect(saves).toEqual([{ venueId: 'v1', roomId: 'r1', startUtc: slot.startUtc, partySize: 3, currency: 'EUR' }])
+    expect(wrapper.get('aside [role="alert"]').text()).toContain('now prices in JPY')
+    expect(wrapper.get('[data-testid="total"]').text()).toContain('7,117')
+    expect(wrapper.find('.success').exists()).toBe(false)
+  })
+
   it('shows why a slot cannot be quoted', async () => {
     api({ '/api/quotes/preview': () => json(422, { code: 'party_too_large', detail: 'The slot has 8 seats; the party has 9 guests.' }) })
     const { wrapper } = await mountAt('/venues/v1?date=2026-12-01&guests=3')

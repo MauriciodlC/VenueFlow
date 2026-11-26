@@ -14,9 +14,9 @@ namespace VenueFlow.Api.Pricing;
 /// Prices a slot from the venue's stored pricing. Anyone can preview a price;
 /// signed-in guests can save a quote, which freezes it for
 /// <see cref="QuoteSnapshot.ValidFor"/> and is what a hold will point at.
-/// The request names a venue, room, start instant and party size only — the
-/// slot must be one the room's schedule offers, and the price is always
-/// computed here.
+/// The request names a venue, room, start instant and party size (plus,
+/// optionally, the currency the guest expects) — the slot must be one the
+/// room's schedule offers, and the price is always computed here.
 /// </summary>
 internal static class QuoteEndpoints
 {
@@ -181,8 +181,21 @@ internal static class QuoteEndpoints
                 throw new DomainException("party_too_large", $"The slot has {slot.Capacity} seats; the party has {party} guests.");
             }
 
+            if (pricing is null)
+            {
+                throw new DomainException("price_unavailable", "This venue has no prices yet, so it cannot be quoted.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Currency)
+                && !string.Equals(request.Currency.Trim(), pricing.Currency, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DomainException(
+                    "currency_mismatch",
+                    $"This venue now prices in {pricing.Currency}, not {request.Currency.Trim().ToUpperInvariant()}. Review the new price before continuing.");
+            }
+
             var quote = PriceCalculator.Quote(
-                pricing ?? throw new DomainException("price_unavailable", "This venue has no prices yet, so it cannot be quoted."),
+                pricing,
                 room.Id,
                 slot.LocalDate.DayOfWeek,
                 slot.LocalStart,

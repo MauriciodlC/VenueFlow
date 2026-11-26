@@ -59,7 +59,8 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 // `dotnet run -- seed` applies pending migrations, inserts the demo accounts and
-// venues and exits without serving requests. Safe to run repeatedly. New demo
+// venues (plus the 30-venue discovery catalog with `--catalog`) and exits
+// without serving requests. Safe to run repeatedly. New demo
 // accounts get the password from Demo:Password (DEMO_PASSWORD in the local .env).
 if (args.Contains("seed", StringComparer.Ordinal))
 {
@@ -74,6 +75,15 @@ if (args.Contains("seed", StringComparer.Ordinal))
         seeded.VenuesAdded,
         seeded.AccountsAlreadyPresent,
         seeded.VenuesAlreadyPresent);
+    if (args.Contains("--catalog", StringComparer.Ordinal))
+    {
+        var catalogAdded = await DemoCatalog.SeedAsync(db, passwords, app.Configuration["Demo:Password"]);
+        app.Logger.LogInformation(
+            "Catalog seed finished: {CatalogAdded} of {CatalogCount} catalog venue(s) added.",
+            catalogAdded,
+            DemoCatalog.VenueCount);
+    }
+
     return;
 }
 

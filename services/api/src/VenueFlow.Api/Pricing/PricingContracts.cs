@@ -51,9 +51,13 @@ public sealed record VenuePricingResponse(
 
 /// <summary>
 /// The slot and party to price. There is deliberately no price field: amounts
-/// always come from the venue's stored pricing.
+/// always come from the venue's stored pricing, and any other fields in the
+/// body are ignored. <c>currency</c> is optional: the currency the guest was
+/// shown. When it is given and the venue now prices in another currency the
+/// request fails with 409 <c>currency_mismatch</c> instead of quietly
+/// returning amounts in a currency the guest did not expect.
 /// </summary>
-public sealed record QuoteRequest(Guid VenueId, Guid RoomId, DateTimeOffset? StartUtc, int PartySize);
+public sealed record QuoteRequest(Guid VenueId, Guid RoomId, DateTimeOffset? StartUtc, int PartySize, string? Currency = null);
 
 /// <summary>Every amount is in minor units of <c>currency</c>; divide by 10^<c>currencyExponent</c> to display.</summary>
 public sealed record PriceBreakdownResponse(

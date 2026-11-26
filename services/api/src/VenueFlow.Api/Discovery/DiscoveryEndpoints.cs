@@ -95,7 +95,12 @@ internal static class DiscoveryEndpoints
             query = query.Where(venue => venue.City != null && venue.City.ToLower() == lowered);
         }
 
-        var ordered = query.OrderBy(venue => venue.Name).ThenBy(venue => venue.Id);
+        // Case-insensitive, so "la Fábrica" sorts with the Ls whatever the
+        // database collation is; the id makes paging stable for equal names.
+        var ordered = query
+            .OrderBy(venue => venue.Name.ToLower())
+            .ThenBy(venue => venue.Name)
+            .ThenBy(venue => venue.Id);
         int total;
         List<VenueSummaryResponse> items;
 
@@ -155,10 +160,9 @@ internal static class DiscoveryEndpoints
         var cities = await PublishedVenues(db)
             .Where(venue => venue.City != null)
             .Select(venue => venue.City!)
-            .Distinct()
             .ToListAsync(cancellationToken);
 
-        return Results.Ok(cities.Order(StringComparer.OrdinalIgnoreCase).ToList());
+        return Results.Ok(DistinctCities(cities));
     }
 
     private static async Task<IResult> GetAsync(Guid venueId, VenueFlowDbContext db, CancellationToken cancellationToken)
@@ -246,6 +250,25 @@ internal static class DiscoveryEndpoints
                         .ToList()))
                 .ToList()));
     }
+
+    /// <summary>
+    /// One entry per city as the search filter sees it (case-insensitive), so
+    /// "Madrid" and "madrid" are a single option. Each city is shown with the
+    /// spelling most venues use (ties: the ordinal-first one).
+    /// </summary>
+    internal static IReadOnlyList<string> DistinctCities(IEnumerable<string> cities) =>
+        cities
+            .Select(city => city.Trim())
+            .Where(city => city.Length > 0)
+            .GroupBy(city => city.ToLowerInvariant(), StringComparer.Ordinal)
+            .Select(group => group
+                .GroupBy(spelling => spelling, StringComparer.Ordinal)
+                .OrderByDescending(spelling => spelling.Count())
+                .ThenBy(spelling => spelling.Key, StringComparer.Ordinal)
+                .First()
+                .Key)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>Published venues with their rooms, untracked. The only query guests' routes start from.</summary>
     internal static IQueryable<Venue> PublishedVenues(VenueFlowDbContext db) =>

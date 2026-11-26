@@ -136,6 +136,12 @@ export interface QuoteRequest {
   roomId: string
   startUtc: string
   partySize: number
+  /**
+   * The currency the guest was shown. If the venue has switched currency
+   * since, the API answers 409 `currency_mismatch` instead of saving amounts
+   * the guest never saw. Prices themselves are never sent.
+   */
+  currency?: string
 }
 
 export async function searchVenues(params: VenueSearchParams): Promise<VenueSearchResult> {

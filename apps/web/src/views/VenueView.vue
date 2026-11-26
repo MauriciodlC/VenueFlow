@@ -94,18 +94,28 @@ async function choose(room: RoomAvailability, slot: AvailableSlot) {
 
 async function save() {
   if (!selected.value) return
+  const request = {
+    venueId: venueId.value,
+    roomId: selected.value.room.roomId,
+    startUtc: selected.value.slot.startUtc,
+    partySize: search.value.guests,
+  }
   saving.value = true
   quoteError.value = null
   try {
-    saved.value = await createQuote({
-      venueId: venueId.value,
-      roomId: selected.value.room.roomId,
-      startUtc: selected.value.slot.startUtc,
-      partySize: search.value.guests,
-    })
+    saved.value = await createQuote({ ...request, currency: quote.value?.price.currency })
     quote.value = saved.value
   } catch (problem) {
     quoteError.value = message(problem, 'The quote could not be saved.')
+    // The venue switched currency since the preview: show the new price so the
+    // guest can decide again rather than saving amounts they never saw.
+    if (problem instanceof ApiError && problem.code === 'currency_mismatch') {
+      try {
+        quote.value = await previewQuote(request)
+      } catch {
+        quote.value = null
+      }
+    }
   } finally {
     saving.value = false
   }

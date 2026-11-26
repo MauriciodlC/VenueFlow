@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local development helper for VenueFlow.
 #
-#   scripts/dev.sh setup   start PostgreSQL + Redis, apply migrations, seed demo accounts and venues
+#   scripts/dev.sh setup   start PostgreSQL + Redis, apply migrations, seed demo accounts, venues and catalog
 #   scripts/dev.sh api     run the API on http://127.0.0.1:5080 against the local services
 #   scripts/dev.sh web     install web dependencies and run the Vue dev server
 #   scripts/dev.sh e2e     run the Playwright tests against the running API (extra args go to Playwright)
@@ -59,9 +59,9 @@ cmd_setup() {
   load_env
   echo "Starting PostgreSQL and Redis..."
   compose up -d --wait
-  echo "Applying migrations and seeding demo accounts and venues..."
-  dotnet run --project "$api_project" -- seed
-  echo "Done. Demo accounts (guest|host|staff|admin|other-host)@example.test use DEMO_PASSWORD from infra/compose/.env."
+  echo "Applying migrations and seeding demo accounts, venues and the 30-venue catalog..."
+  dotnet run --project "$api_project" -- seed --catalog
+  echo "Done. Demo accounts (guest|host|staff|admin|other-host|catalog-host)@example.test use DEMO_PASSWORD from infra/compose/.env."
   echo "Next: scripts/dev.sh api (and scripts/dev.sh web in a second terminal)."
 }
 
