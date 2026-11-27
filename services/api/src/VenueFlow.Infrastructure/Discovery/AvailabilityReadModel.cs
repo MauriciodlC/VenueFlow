@@ -2,12 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using VenueFlow.Domain.Inventory;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
+using VenueFlow.Infrastructure.Inventory;
 using VenueFlow.Infrastructure.Persistence;
 
 namespace VenueFlow.Infrastructure.Discovery;
 
 /// <summary>A slot a guest could book right now, with the rule that prices it.</summary>
-/// <param name="SeatsLeft">Seats still on sale. Equal to the slot capacity until holds and bookings exist.</param>
+/// <param name="SeatsLeft">Seats still on sale: the slot capacity minus active holds and bookings that keep their seats.</param>
 public sealed record AvailableSlot(SlotCandidate Slot, int SeatsLeft, PriceRule Rule);
 
 public sealed record RoomAvailability(Room Room, IReadOnlyList<AvailableSlot> Slots);
@@ -23,12 +24,12 @@ public sealed record VenueAvailability(Venue Venue, VenuePricing? Pricing, IRead
 /// date (in each venue's own timezone) and filtered to slots that
 /// <list type="bullet">
 /// <item>start in the future,</item>
-/// <item>still have at least <c>guests</c> seats, and</item>
+/// <item>still have at least <c>guests</c> seats once active holds and bookings are subtracted, and</item>
 /// <item>have a price (a matching rule in the venue's pricing).</item>
 /// </list>
-/// It is computed from the stored schedules and pricing on each read, so it
-/// can never disagree with them; nothing is cached. Holds and bookings will
-/// subtract from <see cref="AvailableSlot.SeatsLeft"/> once they exist.
+/// It is computed from the stored schedules, pricing, holds and bookings on
+/// each read; nothing is cached. It is still only a display: seats are
+/// claimed by <c>BookingCoordinator</c>, which re-checks under a row lock.
 /// </summary>
 public sealed class AvailabilityReadModel(VenueFlowDbContext db, TimeProvider clock)
 {
@@ -62,15 +63,34 @@ public sealed class AvailabilityReadModel(VenueFlowDbContext db, TimeProvider cl
             .ToDictionaryAsync(schedule => schedule.RoomId, cancellationToken);
 
         var now = clock.GetUtcNow();
-        return venues
-            .Select(venue => Build(venue, pricing.GetValueOrDefault(venue.Id), schedules, date, guests, now))
+        var expanded = venues
+            .Select(venue => (Venue: venue, Pricing: pricing.GetValueOrDefault(venue.Id), Rooms: Expand(venue, pricing.GetValueOrDefault(venue.Id), schedules, date, guests, now)))
+            .ToList();
+
+        var starts = expanded.SelectMany(item => item.Rooms).SelectMany(room => room.Slots).Select(slot => slot.Slot.StartUtc).ToList();
+        IReadOnlyDictionary<(Guid RoomId, DateTimeOffset StartUtc), int> reserved = starts.Count == 0
+            ? new Dictionary<(Guid RoomId, DateTimeOffset StartUtc), int>()
+            : await OfferedSlots.ReservedByRoomAsync(db, roomIds, starts.Min(), starts.Max(), now, cancellationToken);
+
+        return expanded
+            .Select(item => new VenueAvailability(
+                item.Venue,
+                item.Pricing,
+                item.Rooms
+                    .Select(room => new RoomAvailability(
+                        room.Room,
+                        room.Slots
+                            .Select(slot => slot with { SeatsLeft = slot.SeatsLeft - reserved.GetValueOrDefault((room.Room.Id, slot.Slot.StartUtc)) })
+                            .Where(slot => slot.SeatsLeft >= guests)
+                            .ToList()))
+                    .ToList()))
             .ToList();
     }
 
     public async Task<VenueAvailability> ForVenueAsync(Venue venue, DateOnly date, int guests, CancellationToken cancellationToken) =>
         (await ForDateAsync([venue], date, guests, cancellationToken))[0];
 
-    private static VenueAvailability Build(
+    private static List<RoomAvailability> Expand(
         Venue venue,
         VenuePricing? pricing,
         IReadOnlyDictionary<Guid, RoomSchedule> schedules,
@@ -108,6 +128,6 @@ public sealed class AvailabilityReadModel(VenueFlowDbContext db, TimeProvider cl
             })
             .ToList();
 
-        return new VenueAvailability(venue, pricing, rooms);
+        return rooms;
     }
 }

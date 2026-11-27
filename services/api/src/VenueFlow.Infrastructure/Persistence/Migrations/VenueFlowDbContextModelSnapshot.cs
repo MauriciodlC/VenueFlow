@@ -65,6 +65,188 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ConfirmationCode")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character(12)")
+                        .HasColumnName("confirmation_code")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("ConfirmedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at_utc");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<Guid>("HoldId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hold_id");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_id");
+
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<long>("TotalMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_minor");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bookings");
+
+                    b.HasIndex("ConfirmationCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bookings_confirmation_code");
+
+                    b.HasIndex("HoldId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bookings_hold_id");
+
+                    b.HasIndex("QuoteId")
+                        .HasDatabaseName("ix_bookings_quote_id");
+
+                    b.HasIndex("GuestId", "ConfirmedAtUtc")
+                        .HasDatabaseName("ix_bookings_guest_id_confirmed_at_utc");
+
+                    b.HasIndex("GuestId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bookings_guest_id_idempotency_key");
+
+                    b.HasIndex("SlotId", "Status")
+                        .HasDatabaseName("ix_bookings_slot_id_status");
+
+                    b.ToTable("bookings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bookings_confirmation_code", "confirmation_code ~ '^VF-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$'");
+
+                            t.HasCheckConstraint("ck_bookings_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_bookings_idempotency_key", "char_length(idempotency_key) BETWEEN 8 AND 128");
+
+                            t.HasCheckConstraint("ck_bookings_quantity", "quantity BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("ck_bookings_status", "status IN ('Confirmed', 'CheckedIn', 'Completed', 'Cancelled', 'NoShow', 'RefundPending', 'Refunded')");
+
+                            t.HasCheckConstraint("ck_bookings_total", "total_minor >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.Hold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at_utc");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_id");
+
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_holds");
+
+                    b.HasIndex("QuoteId")
+                        .HasDatabaseName("ix_holds_quote_id");
+
+                    b.HasIndex("GuestId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_holds_guest_id_idempotency_key");
+
+                    b.HasIndex("SlotId", "Status", "ExpiresAtUtc")
+                        .HasDatabaseName("ix_holds_slot_id_status_expires_at_utc");
+
+                    b.ToTable("holds", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_holds_closed", "(status = 'Active') = (closed_at_utc IS NULL)");
+
+                            t.HasCheckConstraint("ck_holds_expiry", "expires_at_utc > created_at_utc");
+
+                            t.HasCheckConstraint("ck_holds_idempotency_key", "char_length(idempotency_key) BETWEEN 8 AND 128");
+
+                            t.HasCheckConstraint("ck_holds_quantity", "quantity BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("ck_holds_status", "status IN ('Active', 'Confirmed', 'Expired')");
+                        });
+                });
+
             modelBuilder.Entity("VenueFlow.Domain.Inventory.InventorySlot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -216,6 +398,64 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_schedule_exceptions_kind", "kind IN ('Closure', 'CapacityLimit')");
 
                             t.HasCheckConstraint("ck_schedule_exceptions_window", "(start_local IS NULL AND end_local IS NULL) OR (start_local IS NOT NULL AND end_local IS NOT NULL AND end_local > start_local)");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Messaging.OutboxEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AggregateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aggregate_id");
+
+                    b.Property<string>("AggregateType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("aggregate_type");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("DispatchedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dispatched_at_utc");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox_events");
+
+                    b.HasIndex("OccurredAtUtc")
+                        .HasDatabaseName("ix_outbox_events_pending")
+                        .HasFilter("dispatched_at_utc IS NULL");
+
+                    b.HasIndex("Type", "AggregateId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_outbox_events_type_aggregate_id");
+
+                    b.ToTable("outbox_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_outbox_events_attempts", "attempts >= 0");
+
+                            t.HasCheckConstraint("ck_outbox_events_dispatched", "dispatched_at_utc IS NULL OR dispatched_at_utc >= occurred_at_utc");
                         });
                 });
 
@@ -576,6 +816,61 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_venues_status", "status IN ('Draft', 'InReview', 'Published')");
                         });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.Booking", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_users_guest_id");
+
+                    b.HasOne("VenueFlow.Domain.Bookings.Hold", null)
+                        .WithOne()
+                        .HasForeignKey("VenueFlow.Domain.Bookings.Booking", "HoldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_holds_hold_id");
+
+                    b.HasOne("VenueFlow.Domain.Pricing.QuoteSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_quote_snapshots_quote_id");
+
+                    b.HasOne("VenueFlow.Domain.Inventory.InventorySlot", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_inventory_slots_slot_id");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.Hold", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_holds_users_guest_id");
+
+                    b.HasOne("VenueFlow.Domain.Pricing.QuoteSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_holds_quote_snapshots_quote_id");
+
+                    b.HasOne("VenueFlow.Domain.Inventory.InventorySlot", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_holds_inventory_slots_slot_id");
                 });
 
             modelBuilder.Entity("VenueFlow.Domain.Inventory.InventorySlot", b =>

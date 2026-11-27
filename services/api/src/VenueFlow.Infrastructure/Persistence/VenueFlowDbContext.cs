@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using VenueFlow.Domain.Accounts;
+using VenueFlow.Domain.Bookings;
 using VenueFlow.Domain.Inventory;
+using VenueFlow.Domain.Messaging;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
 
@@ -23,6 +25,12 @@ public sealed class VenueFlowDbContext(DbContextOptions<VenueFlowDbContext> opti
     public DbSet<PriceRule> PriceRules => Set<PriceRule>();
 
     public DbSet<QuoteSnapshot> QuoteSnapshots => Set<QuoteSnapshot>();
+
+    public DbSet<Hold> Holds => Set<Hold>();
+
+    public DbSet<Booking> Bookings => Set<Booking>();
+
+    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -6,6 +6,7 @@ using VenueFlow.Domain;
 using VenueFlow.Domain.Inventory;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
+using VenueFlow.Infrastructure.Inventory;
 using VenueFlow.Infrastructure.Persistence;
 
 namespace VenueFlow.Api.Pricing;
@@ -13,7 +14,7 @@ namespace VenueFlow.Api.Pricing;
 /// <summary>
 /// Prices a slot from the venue's stored pricing. Anyone can preview a price;
 /// signed-in guests can save a quote, which freezes it for
-/// <see cref="QuoteSnapshot.ValidFor"/> and is what a hold will point at.
+/// <see cref="QuoteSnapshot.ValidFor"/> and is what a hold points at.
 /// The request names a venue, room, start instant and party size (plus,
 /// optionally, the currency the guest expects) — the slot must be one the
 /// room's schedule offers, and the price is always computed here.
@@ -145,11 +146,9 @@ internal static class QuoteEndpoints
             return (null, ApiProblems.NotFound("room"));
         }
 
-        var schedule = await db.RoomSchedules
-            .AsNoTracking()
-            .Include(item => item.Rules)
-            .Include(item => item.Exceptions)
-            .SingleOrDefaultAsync(item => item.RoomId == room.Id, cancellationToken);
+        // The slot must be exactly one the schedule offers on the local date the
+        // instant falls on; an arbitrary instant is never priced.
+        var offered = await OfferedSlots.FindAsync(db, venue, room, start, cancellationToken);
         var pricing = await db.VenuePricing
             .AsNoTracking()
             .Include(item => item.Rules)
@@ -157,18 +156,7 @@ internal static class QuoteEndpoints
 
         try
         {
-            // The slot must be exactly one the schedule offers on the local date the
-            // instant falls on; an arbitrary instant is never priced.
-            var zone = TimeZoneInfo.FindSystemTimeZoneById(venue.TimeZoneId);
-            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(start, zone).DateTime);
-            var expansion = ScheduleExpander.Expand(
-                zone,
-                schedule?.Rules ?? Array.Empty<OpeningRule>(),
-                schedule?.Exceptions ?? Array.Empty<ScheduleException>(),
-                room.Capacity,
-                localDate,
-                localDate);
-            var slot = expansion.Slots.SingleOrDefault(candidate => candidate.StartUtc == start)
+            var slot = offered
                 ?? throw new DomainException("slot_not_offered", "The room's schedule has no slot starting at that time.");
 
             if (slot.StartUtc <= clock.GetUtcNow())

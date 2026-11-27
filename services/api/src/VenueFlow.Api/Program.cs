@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using VenueFlow.Api.Auth;
+using VenueFlow.Api.Bookings;
 using VenueFlow.Api.Discovery;
 using VenueFlow.Api.Health;
 using VenueFlow.Api.Inventory;
@@ -120,6 +121,7 @@ app.MapRoomScheduleEndpoints();
 app.MapHostPricingEndpoints();
 app.MapDiscoveryEndpoints();
 app.MapQuoteEndpoints();
+app.MapBookingEndpoints();
 
 await app.RunAsync();
 

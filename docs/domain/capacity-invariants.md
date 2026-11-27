@@ -27,6 +27,8 @@ These rules define correct behaviour for the booking engine. Every later feature
 10. **Schedule changes never drop bookings silently.** Closing a window that contains a booking requires an explicit host/admin resolution.
 11. **Consistent lock order.** Transactions that touch several slots lock them in ascending slot id order to avoid deadlocks. No model or network call runs while a lock is held.
 
+How the hold and confirm transactions keep invariants 1, 5, 6 and 11 (lock order, idempotency keys, error codes) is in [`docs/booking/holds-and-confirmation.md`](../booking/holds-and-confirmation.md).
+
 ## Booking lifecycle
 
 ```mermaid

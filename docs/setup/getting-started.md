@@ -134,13 +134,17 @@ Open http://127.0.0.1:5173/sign-in, pick a demo account (fills in the email) and
 | `POST /api/quotes/preview` | anyone | price breakdown for `venueId`, `roomId`, `startUtc`, `partySize` (optional `currency`: `409 currency_mismatch` if the venue now prices in another one); nothing stored |
 | `POST /api/quotes` | guest | the same, saved as an immutable quote snapshot valid for 15 minutes → `201` |
 | `GET /api/quotes/{id}` | guest | one of the caller's own quotes (`404` for anyone else's) |
+| `POST /api/holds` | guest | hold a saved quote's seats for 10 minutes; body `{ quoteId }`, `Idempotency-Key` header required → `201` (a retry with the same key → `200` + `Idempotent-Replayed: true`); `409 inventory_unavailable` when the seats are gone |
+| `GET /api/holds/{id}` | guest | one of the caller's holds: `active` / `confirmed` / `expired`, `expiresAtUtc`, `serverNowUtc`, the quote |
+| `POST /api/bookings/confirm` | guest | confirm an active hold; body `{ holdId }`, `Idempotency-Key` header required → `201` with a `VF-XXXX-XXXX` code (same key again → `200`, same booking) |
+| `GET /api/bookings/{id}` | guest | one of the caller's bookings and the quote it was confirmed with |
 
 Another host's venue answers `404`, the same as an unknown id. Writes without `If-Match` get `428`; a stale ETag gets `412 revision_mismatch`, so two editors cannot silently overwrite each other. Errors are Problem Details with a stable `code` (e.g. `venue_incomplete`, `venue_not_editable`, `slot_not_offered`, `price_unavailable`). A quote request has no price field: the server prices only slots the room's schedule offers, from the venue's stored rules.
 
 ## Tests
 
 ```bash
-cd services/api && dotnet test VenueFlow.sln          # domain, seed, schema, auth, host-venue, schedule, pricing, discovery and catalog API tests
+cd services/api && dotnet test VenueFlow.sln          # domain, seed, schema, auth, host-venue, schedule, pricing, discovery, catalog and hold/booking API tests
 pnpm install && pnpm test                             # Vue component and unit tests
 scripts/dev.sh e2e                                    # Playwright E2E against the running API (needs setup + api)
 ```
@@ -148,6 +152,8 @@ scripts/dev.sh e2e                                    # Playwright E2E against t
 The schema tests (`tests/VenueFlow.Tests/Persistence/SchemaIntegrityTests.cs`) check, without a database, that the EF Core model and the migration snapshot keep the table names, column limits, the unique room-name and email indexes, the capacity, role and status check constraints, the venue → room cascade, the venue → host foreign key and the revision concurrency token. The auth and host-venue API tests run the real endpoints against an EF Core in-memory database holding the demo seed (`tests/VenueFlow.Tests/Api/SeededApiFactory.cs`); database constraints are not enforced there. CI also runs `dotnet ef migrations has-pending-model-changes` so a model change cannot ship without its migration.
 
 `VenueAccessAndTransitionTests` and `VenueStatusTransitionTests` cover the denial paths: another host, non-host roles and signed-out callers on every venue route, room ids from another venue, and every status change the lifecycle does not allow — each one also checks the venue is left unchanged. The Playwright tests in `apps/web/e2e/` drive the real stack in Chromium: create and submit a draft, and try to open or save another host's venue. See [Host onboarding](../hosts/onboarding.md#trying-it-end-to-end) for what they cover; CI runs them in the `e2e` job. `search-quote.spec.ts` pages through the catalog, checks the city, party and date filters against the seed, quotes a yen-priced slot and a free room, saves a quote as the demo guest and opens a listing that is still in review. `CatalogSearchTests` checks the same filters for many more combinations against `DemoCatalog.Definitions`, and `PricingAbuseTests` covers smuggled prices, unpublished venues and currency changes. `host-calendar.spec.ts` checks the host calendar on Madrid's spring-forward and fall-back nights, the Bogota fixed offset, adding and removing closures and capacity limits, and that another host cannot open or save a calendar; see [Time handling](../inventory/time-handling.md).
+
+`HoldAndConfirmEndpointTests` covers holds and confirmations: seats left in search, a second guest refused once the seats are held, expiry releasing seats (with a test clock), same-key retries, malformed keys, one booking and one `booking.confirmed` outbox event per confirmation, the frozen price after a host price change, and other guests' holds and bookings answering `404`. They run on the in-memory database, so they check the rules but not the row locks; see [Holds and confirmation](../booking/holds-and-confirmation.md) for the locking design.
 
 ## Manual steps
 
