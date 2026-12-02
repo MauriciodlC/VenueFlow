@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VenueFlow.Domain.Accounts;
 using VenueFlow.Infrastructure.Accounts;
+using VenueFlow.Infrastructure.Bookings;
+using VenueFlow.Infrastructure.Discovery;
 using VenueFlow.Infrastructure.Persistence;
 
 namespace VenueFlow.Infrastructure;
@@ -18,6 +20,8 @@ public static class DependencyInjection
 
         services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
         services.AddSingleton<AccountPasswords>();
+        services.AddScoped<AvailabilityReadModel>();
+        services.AddScoped<BookingCoordinator>();
 
         return services;
     }

@@ -20,7 +20,7 @@ This:
 
 1. creates `infra/compose/.env` from `.env.example` with random PostgreSQL and demo-account passwords, if it does not exist yet (the file is git-ignored);
 2. starts PostgreSQL and Redis and waits until both are healthy;
-3. runs `dotnet run --project services/api/src/VenueFlow.Api -- seed`, which applies pending EF Core migrations, inserts the demo accounts, venues and room schedules and exits.
+3. runs `dotnet run --project services/api/src/VenueFlow.Api -- seed --catalog`, which applies pending EF Core migrations, inserts the demo accounts, venues, room schedules and pricing plus the 30-venue [catalog](#catalog) and exits (without `--catalog` only the two demo venues are seeded).
 
 Running it again is safe: containers that are already up stay up, applied migrations are skipped and existing demo venues are left alone.
 
@@ -63,6 +63,32 @@ Ids are fixed GUIDs, which makes the seed idempotent and lets tests and demo scr
 
 A demo room without a schedule gets this one on the next `seed`, including databases seeded before schedules existed; a schedule a host has saved is never overwritten.
 
+### Pricing
+
+`DemoPricing.cs` prices every demo slot, so search and quotes work straight after `seed`. Rates are per guest per hour; rules are tried top to bottom and the first one that covers the whole slot wins.
+
+| Venue | Currency | Rules (in order) | Service fee | Demo tax |
+|---|---|---|---|---|
+| Riverside Makers Studio | EUR | Workshop Hall Mon–Fri 16:00–18:00 €14.50; Workshop Hall Mon–Fri €12.00; Workshop Hall Sat €15.00; Quiet Room €9.50 | 8% + €0.50 | VAT (demo) 21% |
+| Harbor Coworking Loft | COP | Main Loft Sat COP 30,000; Main Loft COP 25,000; Meeting Pod COP 45,000 | 5% | IVA (demo) 19% |
+
+Example: Workshop Hall, a weekday 09:00–10:00 slot for 3 guests = €36.00 + €3.38 fee + €8.27 VAT (demo) = €47.65. Every amount is an integer number of minor units, and each line is rounded half up once. The tax lines are demo values, not real tax advice. As with schedules, a demo venue without pricing gets this on the next `seed`; pricing a host has saved is kept. [Pricing assumptions](../pricing/pricing-assumptions.md) lists the rules, more fee examples (also in COP, JPY, USD and MXN) and what the API refuses.
+
+### Catalog
+
+`DemoCatalog.cs` adds 30 synthetic venue variants for search and quote testing (`seed --catalog`; `scripts/dev.sh setup` passes it). They belong to `catalog-host@example.test`, so the demo host's venues are unchanged, and are defined as data, so tests compute the expected search results from the same definitions.
+
+| What varies | Values |
+|---|---|
+| Cities and zones | Madrid, Lisbon, London (DST in Europe), Bogota and Medellin (UTC−05:00), Mexico City, Tokyo, New York |
+| Currencies | EUR, COP, GBP, JPY (no minor digits), MXN, USD |
+| Room sizes | 3 to 200 guests, one or two rooms per venue |
+| Hours | weekdays 09:00–18:00 (60 min), weekends 10:00–16:00 (120 min), daily 08:00–20:00 (30 min), evenings Mon–Sat 17:00–22:00 (60 min) |
+| Pricing | one standard rate, some with a weekend rate; fees with and without a fixed part; a free room (rate 0); one published venue with no prices yet |
+| Edge cases | two listings in review and two drafts (never visible to guests), a city typed as `madrid`, a name starting in lower case (`la Fábrica Coworking`) |
+
+With the two demo venues that is 28 published venues in 8 cities. Venue n has the id `5e0a1d7c-3b2f-4a8e-9c62-00nn00000000` and its rooms `…-00nn000000rr`. Like the rest of the seed, venues already present are never changed.
+
 ### Accounts
 
 `seed` also creates one account per role from `DemoAccounts.cs`, with fixed ids and `@example.test` addresses that cannot receive mail:
@@ -74,6 +100,7 @@ A demo room without a schedule gets this one on the next `seed`, including datab
 | `staff@example.test` | staff | |
 | `admin@example.test` | admin | |
 | `other-host@example.test` | host | owns nothing; used to check one host cannot see another's venues |
+| `catalog-host@example.test` | host | owns the 30 catalog venues (only with `seed --catalog`) |
 
 All of them share one password, `DEMO_PASSWORD` in `infra/compose/.env`. `scripts/dev.sh` generates a random one the first time (and appends one to an older `.env` that lacks it); it is passed to the API as `Demo__Password` and only used when an account is created. Passwords are hashed with ASP.NET Core Identity's PBKDF2 hasher; the plain value is never stored or committed. Existing accounts are never changed by the seed, so after changing `DEMO_PASSWORD` run `scripts/dev.sh reset` and `setup` again.
 
@@ -98,20 +125,35 @@ Open http://127.0.0.1:5173/sign-in, pick a demo account (fills in the email) and
 | `PUT /api/host/venues/{id}` | owner | replace details and rooms; needs `If-Match` |
 | `GET /api/host/venues/{id}/preview` | owner | the guest view (no street address) + fields still missing |
 | `POST /api/host/venues/{id}/submit` | owner | Draft → InReview; needs `If-Match` |
+| `GET /api/host/venues/{id}/pricing` | owner | currency, ordered price rules, service fee and demo tax + `ETag` (`"0"` before the first save) |
+| `PUT /api/host/venues/{id}/pricing` | owner | replace the whole pricing; needs `If-Match` |
+| `GET /api/venues?city=&date=&guests=&page=&pageSize=` | anyone | published venues only, case-insensitive name order, paginated; with `date`, only venues with a bookable, priced slot that day |
+| `GET /api/venues/cities` | anyone | cities with a published venue, once each whatever their case |
+| `GET /api/venues/{id}` | anyone | a published venue and its rooms (`404` for drafts) |
+| `GET /api/venues/{id}/availability?date=&guests=` | anyone | per room, future slots with enough seats and their per-guest hourly rate |
+| `POST /api/quotes/preview` | anyone | price breakdown for `venueId`, `roomId`, `startUtc`, `partySize` (optional `currency`: `409 currency_mismatch` if the venue now prices in another one); nothing stored |
+| `POST /api/quotes` | guest | the same, saved as an immutable quote snapshot valid for 15 minutes → `201` |
+| `GET /api/quotes/{id}` | guest | one of the caller's own quotes (`404` for anyone else's) |
+| `POST /api/holds` | guest | hold a saved quote's seats for 10 minutes; body `{ quoteId }`, `Idempotency-Key` header required → `201` (a retry with the same key → `200` + `Idempotent-Replayed: true`); `409 inventory_unavailable` when the seats are gone |
+| `GET /api/holds/{id}` | guest | one of the caller's holds: `active` / `confirmed` / `expired`, `expiresAtUtc`, `serverNowUtc`, the quote |
+| `POST /api/bookings/confirm` | guest | confirm an active hold; body `{ holdId }`, `Idempotency-Key` header required → `201` with a `VF-XXXX-XXXX` code (same key again → `200`, same booking) |
+| `GET /api/bookings/{id}` | guest | one of the caller's bookings and the quote it was confirmed with |
 
-Another host's venue answers `404`, the same as an unknown id. Writes without `If-Match` get `428`; a stale ETag gets `412 revision_mismatch`, so two editors cannot silently overwrite each other. Errors are Problem Details with a stable `code` (e.g. `venue_incomplete`, `venue_not_editable`).
+Another host's venue answers `404`, the same as an unknown id. Writes without `If-Match` get `428`; a stale ETag gets `412 revision_mismatch`, so two editors cannot silently overwrite each other. Errors are Problem Details with a stable `code` (e.g. `venue_incomplete`, `venue_not_editable`, `slot_not_offered`, `price_unavailable`). A quote request has no price field: the server prices only slots the room's schedule offers, from the venue's stored rules.
 
 ## Tests
 
 ```bash
-cd services/api && dotnet test VenueFlow.sln          # domain, seed, schema, auth, host-venue and schedule API tests
+cd services/api && dotnet test VenueFlow.sln          # domain, seed, schema, auth, host-venue, schedule, pricing, discovery, catalog and hold/booking API tests
 pnpm install && pnpm test                             # Vue component and unit tests
 scripts/dev.sh e2e                                    # Playwright E2E against the running API (needs setup + api)
 ```
 
 The schema tests (`tests/VenueFlow.Tests/Persistence/SchemaIntegrityTests.cs`) check, without a database, that the EF Core model and the migration snapshot keep the table names, column limits, the unique room-name and email indexes, the capacity, role and status check constraints, the venue → room cascade, the venue → host foreign key and the revision concurrency token. The auth and host-venue API tests run the real endpoints against an EF Core in-memory database holding the demo seed (`tests/VenueFlow.Tests/Api/SeededApiFactory.cs`); database constraints are not enforced there. CI also runs `dotnet ef migrations has-pending-model-changes` so a model change cannot ship without its migration.
 
-`VenueAccessAndTransitionTests` and `VenueStatusTransitionTests` cover the denial paths: another host, non-host roles and signed-out callers on every venue route, room ids from another venue, and every status change the lifecycle does not allow — each one also checks the venue is left unchanged. The Playwright tests in `apps/web/e2e/` drive the real stack in Chromium: create and submit a draft, and try to open or save another host's venue. See [Host onboarding](../hosts/onboarding.md#trying-it-end-to-end) for what they cover; CI runs them in the `e2e` job. `host-calendar.spec.ts` checks the host calendar on Madrid's spring-forward and fall-back nights, the Bogota fixed offset, adding and removing closures and capacity limits, and that another host cannot open or save a calendar; see [Time handling](../inventory/time-handling.md).
+`VenueAccessAndTransitionTests` and `VenueStatusTransitionTests` cover the denial paths: another host, non-host roles and signed-out callers on every venue route, room ids from another venue, and every status change the lifecycle does not allow — each one also checks the venue is left unchanged. The Playwright tests in `apps/web/e2e/` drive the real stack in Chromium: create and submit a draft, and try to open or save another host's venue. See [Host onboarding](../hosts/onboarding.md#trying-it-end-to-end) for what they cover; CI runs them in the `e2e` job. `search-quote.spec.ts` pages through the catalog, checks the city, party and date filters against the seed, quotes a yen-priced slot and a free room, saves a quote as the demo guest and opens a listing that is still in review. `CatalogSearchTests` checks the same filters for many more combinations against `DemoCatalog.Definitions`, and `PricingAbuseTests` covers smuggled prices, unpublished venues and currency changes. `host-calendar.spec.ts` checks the host calendar on Madrid's spring-forward and fall-back nights, the Bogota fixed offset, adding and removing closures and capacity limits, and that another host cannot open or save a calendar; see [Time handling](../inventory/time-handling.md).
+
+`HoldAndConfirmEndpointTests` covers holds and confirmations: seats left in search, a second guest refused once the seats are held, expiry releasing seats (with a test clock), same-key retries, malformed keys, one booking and one `booking.confirmed` outbox event per confirmation, the frozen price after a host price change, and other guests' holds and bookings answering `404`. They run on the in-memory database, so they check the rules but not the row locks; see [Holds and confirmation](../booking/holds-and-confirmation.md) for the locking design.
 
 ## Manual steps
 

@@ -52,9 +52,38 @@ jobs:
             --project services/api/src/VenueFlow.Infrastructure \
             --startup-project services/api/src/VenueFlow.Api
 
+  api-postgres:
+    name: API (booking concurrency on PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg17
+        env:
+          POSTGRES_USER: venueflow
+          POSTGRES_PASSWORD: venueflow-ci
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U venueflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: services/api
+    env:
+      VENUEFLOW_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=postgres;Username=venueflow;Password=venueflow-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test VenueFlow.sln --configuration Release --filter "FullyQualifiedName~VenueFlow.Tests.Concurrency"
+
   e2e:
     name: E2E (Playwright against API, PostgreSQL and Redis)
-    needs: [web, api]
+    needs: [web, api, api-postgres]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -22,7 +22,7 @@ describe('apiRequest', () => {
 
     const init = fetchMock.mock.calls[0]![1]!
     expect((init.headers as Record<string, string>)['If-Match']).toBe('"3"')
-    expect(result).toEqual({ data: { id: 'v1' }, etag: '"4"' })
+    expect(result).toEqual({ data: { id: 'v1' }, etag: '"4"', status: 200 })
   })
 
   it('turns problem responses into ApiError with the stable code', async () => {
@@ -38,7 +38,7 @@ describe('apiRequest', () => {
 
   it('handles empty 204 responses and non-JSON errors', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
-    await expect(apiRequest('/api/auth/logout', { method: 'POST' })).resolves.toEqual({ data: undefined, etag: null })
+    await expect(apiRequest('/api/auth/logout', { method: 'POST' })).resolves.toEqual({ data: undefined, etag: null, status: 204 })
 
     fetchMock.mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }))
     await expect(apiRequest('/api/info')).rejects.toMatchObject({ status: 502, code: null, message: 'Request failed (502)' })

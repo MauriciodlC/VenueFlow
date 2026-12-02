@@ -16,9 +16,12 @@ namespace VenueFlow.Tests.Api;
 /// so auth and listing endpoints can be exercised without PostgreSQL. Database
 /// constraints are not enforced here; the schema tests cover those.
 /// </summary>
-public sealed class SeededApiFactory : WebApplicationFactory<Program>
+public class SeededApiFactory : WebApplicationFactory<Program>
 {
     public const string DemoPassword = "test-only-demo-password";
+
+    /// <summary>Also seed the 30-venue <see cref="DemoCatalog"/>.</summary>
+    protected virtual bool IncludeCatalog => false;
 
     private readonly string _databaseName = $"venueflow-tests-{Guid.NewGuid():N}";
 
@@ -44,7 +47,17 @@ public sealed class SeededApiFactory : WebApplicationFactory<Program>
         var db = scope.ServiceProvider.GetRequiredService<VenueFlowDbContext>();
         var passwords = scope.ServiceProvider.GetRequiredService<AccountPasswords>();
         DemoSeeder.SeedAsync(db, passwords, DemoPassword).GetAwaiter().GetResult();
+        if (IncludeCatalog)
+        {
+            DemoCatalog.SeedAsync(db, passwords, DemoPassword).GetAwaiter().GetResult();
+        }
 
         return host;
     }
+}
+
+/// <summary>The demo seed plus the 30-venue discovery catalog.</summary>
+public sealed class CatalogApiFactory : SeededApiFactory
+{
+    protected override bool IncludeCatalog => true;
 }

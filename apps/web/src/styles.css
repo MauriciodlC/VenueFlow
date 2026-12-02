@@ -359,3 +359,199 @@ form label.inline,
   align-items: center;
   gap: 0.4rem;
 }
+
+/* Discovery: search form, result cards, skeletons, slot picker, price breakdown */
+.search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.result-card {
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  background: #fff;
+}
+
+.result-card h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.1rem;
+}
+
+.result-price {
+  margin-bottom: 0;
+}
+
+.results-summary {
+  font-weight: 600;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.skeleton-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.skeleton-line {
+  display: block;
+  height: 0.8rem;
+  width: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eaecf0 25%, #f2f4f7 50%, #eaecf0 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-line.title {
+  height: 1.1rem;
+  width: 45%;
+}
+
+.skeleton-line.short {
+  width: 60%;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line {
+    animation: none;
+  }
+}
+
+.venue-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .venue-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.slot-choices {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+button.slot-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  background: #eff4ff;
+  color: #1d2939;
+  border: 1px solid #c7d7fe;
+  font-size: 0.85rem;
+}
+
+button.slot-choice[aria-pressed='true'] {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
+}
+
+button.slot-choice[aria-pressed='true'] .hint {
+  color: #e0e7ff;
+}
+
+.quote-panel {
+  position: sticky;
+  top: 1rem;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 1rem;
+  background: #fff;
+}
+
+.quote-panel h2 {
+  margin-top: 0;
+  font-size: 1.05rem;
+}
+
+.price-breakdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-breakdown th {
+  text-align: left;
+  font-weight: normal;
+  padding: 0.3rem 0;
+}
+
+.price-breakdown td {
+  text-align: right;
+  padding: 0.3rem 0;
+}
+
+.price-breakdown tfoot th,
+.price-breakdown tfoot td {
+  border-top: 1px solid #d0d5dd;
+  font-weight: 700;
+}
+
+.hold-timer-label {
+  margin: 0;
+  color: #52606d;
+}
+
+.hold-timer {
+  margin: 0.2rem 0 0.6rem;
+  font-size: 2.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hold-panel[data-status='expired'] {
+  border-color: #f79009;
+}
+
+.booking-confirmation dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+}
+
+.booking-confirmation dt {
+  color: #52606d;
+}
+
+.confirmation-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.05em;
+}

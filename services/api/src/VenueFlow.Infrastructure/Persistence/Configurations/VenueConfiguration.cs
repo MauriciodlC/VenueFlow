@@ -46,6 +46,9 @@ internal sealed class VenueConfiguration : IEntityTypeConfiguration<Venue>
 
         builder.HasIndex(venue => venue.HostId).HasDatabaseName("ix_venues_host_id");
 
+        // Guest discovery lists published venues, optionally by city, in name order.
+        builder.HasIndex(venue => new { venue.Status, venue.City, venue.Name }).HasDatabaseName("ix_venues_status_city_name");
+
         builder.HasMany(venue => venue.Rooms)
             .WithOne()
             .HasForeignKey(room => room.VenueId)

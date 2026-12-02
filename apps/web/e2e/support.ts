@@ -13,6 +13,19 @@ export const demoRooms = {
   mainLoft: '5e0a1d7c-3b2f-4a8e-9c61-0d4f7b2a9e21',
 } as const
 
+/**
+ * Fixed ids from services/api/src/VenueFlow.Infrastructure/Seeding/DemoCatalog.cs:
+ * catalog venue n is `5e0a1d7c-3b2f-4a8e-9c62-00nn00000000`.
+ */
+export const catalogVenues = {
+  /** Listing in review: never visible to guests. */
+  chamberiInReview: '5e0a1d7c-3b2f-4a8e-9c62-000500000000',
+  /** Asia/Tokyo, priced in JPY (no minor digits), weekend rate. */
+  nakameguro: '5e0a1d7c-3b2f-4a8e-9c62-002400000000',
+  /** New York, rate 0 with no fee or tax. */
+  queens: '5e0a1d7c-3b2f-4a8e-9c62-002900000000',
+} as const
+
 export const demoAccounts = {
   guest: 'guest@example.test',
   host: 'host@example.test',

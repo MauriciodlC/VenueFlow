@@ -19,18 +19,23 @@ export class ApiError extends Error {
 export interface ApiResponse<T> {
   data: T
   etag: string | null
+  /** HTTP status of the successful response (e.g. 201 created, 200 replayed). */
+  status: number
 }
 
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   ifMatch?: string | null
+  /** Sent as `Idempotency-Key`; reuse the same value on every retry of one intent. */
+  idempotencyKey?: string
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   if (options.ifMatch) headers['If-Match'] = options.ifMatch
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
 
   const response = await fetch(path, {
     method: options.method ?? 'GET',
@@ -44,7 +49,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   const data = response.status === 204 ? (undefined as T) : ((await response.json()) as T)
-  return { data, etag: response.headers.get('ETag') }
+  return { data, etag: response.headers.get('ETag'), status: response.status }
 }
 
 async function toApiError(response: Response): Promise<ApiError> {

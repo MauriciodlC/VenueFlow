@@ -3,7 +3,10 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using VenueFlow.Domain.Accounts;
+using VenueFlow.Domain.Bookings;
 using VenueFlow.Domain.Inventory;
+using VenueFlow.Domain.Messaging;
+using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
 using VenueFlow.Infrastructure.Persistence;
 
@@ -245,7 +248,7 @@ public sealed class SchemaIntegrityTests : IDisposable
     [Fact]
     public void Migration_snapshot_includes_schedules_and_slots()
     {
-        Assert.Equal("20261120170000_RoomSchedulesAndInventorySlots", _db.Database.GetMigrations().Last());
+        Assert.Contains("20261120170000_RoomSchedulesAndInventorySlots", _db.Database.GetMigrations());
 
         var snapshot = _db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
         foreach (var type in new[] { typeof(RoomSchedule), typeof(OpeningRule), typeof(ScheduleException), typeof(InventorySlot) })
@@ -257,6 +260,150 @@ public sealed class SchemaIntegrityTests : IDisposable
         Assert.Contains(slot.GetIndexes(), index => index.IsUnique && index.GetDatabaseName() == "ux_inventory_slots_room_id_start_utc");
         var exception = snapshot.FindEntityType(typeof(ScheduleException).FullName!)!;
         Assert.Equal(3, exception.GetCheckConstraints().Count());
+    }
+
+    [Fact]
+    public void Pricing_tables_have_named_keys_and_money_columns_are_integers()
+    {
+        Assert.Equal(("venue_pricing", "pk_venue_pricing"), TableAndKey<VenuePricing>());
+        Assert.Equal(("price_rules", "pk_price_rules"), TableAndKey<PriceRule>());
+        Assert.Equal(("quote_snapshots", "pk_quote_snapshots"), TableAndKey<QuoteSnapshot>());
+
+        var quote = Model.FindEntityType(typeof(QuoteSnapshot))!;
+        foreach (var name in new[] { nameof(QuoteSnapshot.HourlyRateMinor), nameof(QuoteSnapshot.SubtotalMinor), nameof(QuoteSnapshot.ServiceFeeMinor), nameof(QuoteSnapshot.TaxMinor), nameof(QuoteSnapshot.TotalMinor) })
+        {
+            Assert.Equal("bigint", quote.FindProperty(name)!.GetColumnType());
+        }
+
+        Assert.Equal("character(3)", quote.FindProperty(nameof(QuoteSnapshot.Currency))!.GetColumnType());
+        var rule = Model.FindEntityType(typeof(PriceRule))!;
+        Assert.Equal("bigint", rule.FindProperty(nameof(PriceRule.HourlyRateMinor))!.GetColumnType());
+    }
+
+    [Fact]
+    public void Price_rule_order_is_unique_per_venue_and_rules_go_with_their_pricing_or_room()
+    {
+        var rule = Model.FindEntityType(typeof(PriceRule))!;
+
+        var order = Assert.Single(rule.GetIndexes(), index => index.GetDatabaseName() == "ux_price_rules_venue_id_position");
+        Assert.True(order.IsUnique);
+        Assert.Equal(new[] { nameof(PriceRule.VenueId), nameof(PriceRule.Position) }, order.Properties.Select(property => property.Name));
+        Assert.All(rule.GetForeignKeys(), foreignKey => Assert.Equal(DeleteBehavior.Cascade, foreignKey.DeleteBehavior));
+        Assert.Equal(
+            new[] { "fk_price_rules_rooms_room_id", "fk_price_rules_venue_pricing_venue_id" },
+            rule.GetForeignKeys().Select(foreignKey => foreignKey.GetConstraintName()).Order());
+        Assert.Equal(
+            new[] { "ck_price_rules_hourly_rate", "ck_price_rules_position", "ck_price_rules_weekday_mask", "ck_price_rules_window" },
+            rule.GetCheckConstraints().Select(check => check.Name).Order());
+    }
+
+    [Fact]
+    public void Quote_snapshots_keep_their_references_and_lines_must_add_up()
+    {
+        var quote = Model.FindEntityType(typeof(QuoteSnapshot))!;
+
+        Assert.All(quote.GetForeignKeys(), foreignKey => Assert.Equal(DeleteBehavior.Restrict, foreignKey.DeleteBehavior));
+        Assert.Equal(
+            new[] { typeof(Room), typeof(UserAccount), typeof(Venue) },
+            quote.GetForeignKeys().Select(foreignKey => foreignKey.PrincipalEntityType.ClrType).OrderBy(type => type.Name));
+        var total = Assert.Single(quote.GetCheckConstraints(), check => check.Name == "ck_quote_snapshots_total");
+        Assert.Equal("total_minor = subtotal_minor + service_fee_minor + tax_minor", total.Sql);
+        Assert.Contains(quote.GetIndexes(), index => index.GetDatabaseName() == "ix_quote_snapshots_guest_id_created_at_utc");
+        Assert.Equal(
+            new[] { "ck_quote_snapshots_amounts", "ck_quote_snapshots_currency", "ck_quote_snapshots_expiry", "ck_quote_snapshots_party_size", "ck_quote_snapshots_slot", "ck_quote_snapshots_total" },
+            quote.GetCheckConstraints().Select(check => check.Name).Order());
+    }
+
+    [Fact]
+    public void Pricing_revision_is_the_concurrency_token_and_discovery_has_an_index()
+    {
+        var pricing = Model.FindEntityType(typeof(VenuePricing))!;
+        var venue = Model.FindEntityType(typeof(Venue))!;
+
+        Assert.True(pricing.FindProperty(nameof(VenuePricing.Revision))!.IsConcurrencyToken);
+        var discovery = Assert.Single(venue.GetIndexes(), index => index.GetDatabaseName() == "ix_venues_status_city_name");
+        Assert.Equal(new[] { nameof(Venue.Status), nameof(Venue.City), nameof(Venue.Name) }, discovery.Properties.Select(property => property.Name));
+    }
+
+    [Fact]
+    public void Migration_snapshot_includes_pricing_and_quotes()
+    {
+        Assert.Contains("20261126121442_PricingRulesAndQuoteSnapshots", _db.Database.GetMigrations());
+
+        var snapshot = _db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+        foreach (var type in new[] { typeof(VenuePricing), typeof(PriceRule), typeof(QuoteSnapshot) })
+        {
+            Assert.NotNull(snapshot.FindEntityType(type.FullName!));
+        }
+
+        var rule = snapshot.FindEntityType(typeof(PriceRule).FullName!)!;
+        Assert.Contains(rule.GetIndexes(), index => index.IsUnique && index.GetDatabaseName() == "ux_price_rules_venue_id_position");
+        var quote = snapshot.FindEntityType(typeof(QuoteSnapshot).FullName!)!;
+        Assert.Equal(6, quote.GetCheckConstraints().Count());
+    }
+
+    [Fact]
+    public void Holds_bookings_and_outbox_events_have_named_keys_and_restrictive_references()
+    {
+        Assert.Equal(("holds", "pk_holds"), TableAndKey<Hold>());
+        Assert.Equal(("bookings", "pk_bookings"), TableAndKey<Booking>());
+        Assert.Equal(("outbox_events", "pk_outbox_events"), TableAndKey<OutboxEvent>());
+
+        var hold = Model.FindEntityType(typeof(Hold))!;
+        var booking = Model.FindEntityType(typeof(Booking))!;
+        Assert.All(hold.GetForeignKeys().Concat(booking.GetForeignKeys()), foreignKey => Assert.Equal(DeleteBehavior.Restrict, foreignKey.DeleteBehavior));
+        Assert.Equal(
+            new[] { typeof(InventorySlot), typeof(QuoteSnapshot), typeof(UserAccount) },
+            hold.GetForeignKeys().Select(foreignKey => foreignKey.PrincipalEntityType.ClrType).OrderBy(type => type.Name));
+        Assert.Equal(
+            new[] { typeof(Hold), typeof(InventorySlot), typeof(QuoteSnapshot), typeof(UserAccount) },
+            booking.GetForeignKeys().Select(foreignKey => foreignKey.PrincipalEntityType.ClrType).OrderBy(type => type.Name));
+        Assert.Equal("bigint", booking.FindProperty(nameof(Booking.TotalMinor))!.GetColumnType());
+        Assert.True(booking.FindProperty(nameof(Booking.Version))!.IsConcurrencyToken);
+        Assert.Equal("jsonb", Model.FindEntityType(typeof(OutboxEvent))!.FindProperty(nameof(OutboxEvent.Payload))!.GetColumnType());
+    }
+
+    [Theory]
+    [InlineData(typeof(Hold), "ux_holds_guest_id_idempotency_key", new[] { nameof(Hold.GuestId), nameof(Hold.IdempotencyKey) })]
+    [InlineData(typeof(Booking), "ux_bookings_guest_id_idempotency_key", new[] { nameof(Booking.GuestId), nameof(Booking.IdempotencyKey) })]
+    [InlineData(typeof(Booking), "ux_bookings_hold_id", new[] { nameof(Booking.HoldId) })]
+    [InlineData(typeof(Booking), "ux_bookings_confirmation_code", new[] { nameof(Booking.ConfirmationCode) })]
+    [InlineData(typeof(OutboxEvent), "ux_outbox_events_type_aggregate_id", new[] { nameof(OutboxEvent.Type), nameof(OutboxEvent.AggregateId) })]
+    public void Idempotency_and_exactly_once_rules_are_unique_indexes(Type entity, string name, string[] columns)
+    {
+        var index = Assert.Single(Model.FindEntityType(entity)!.GetIndexes(), candidate => candidate.GetDatabaseName() == name);
+
+        Assert.True(index.IsUnique);
+        Assert.Equal(columns, index.Properties.Select(property => property.Name));
+    }
+
+    [Fact]
+    public void Hold_and_booking_statuses_are_checked_against_the_enums()
+    {
+        var hold = Model.FindEntityType(typeof(Hold))!;
+        var booking = Model.FindEntityType(typeof(Booking))!;
+
+        var holdStatus = Assert.Single(hold.GetCheckConstraints(), check => check.Name == "ck_holds_status");
+        var bookingStatus = Assert.Single(booking.GetCheckConstraints(), check => check.Name == "ck_bookings_status");
+        Assert.Equal($"status IN ({string.Join(", ", Enum.GetNames<HoldStatus>().Select(name => $"'{name}'"))})", holdStatus.Sql);
+        Assert.Equal($"status IN ({string.Join(", ", Enum.GetNames<BookingStatus>().Select(name => $"'{name}'"))})", bookingStatus.Sql);
+        Assert.Contains(hold.GetIndexes(), index => index.GetDatabaseName() == "ix_holds_slot_id_status_expires_at_utc");
+    }
+
+    [Fact]
+    public void Migration_snapshot_includes_holds_bookings_and_outbox()
+    {
+        Assert.Equal("20261127000244_HoldsBookingsAndOutbox", _db.Database.GetMigrations().Last());
+
+        var snapshot = _db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+        foreach (var type in new[] { typeof(Hold), typeof(Booking), typeof(OutboxEvent) })
+        {
+            Assert.NotNull(snapshot.FindEntityType(type.FullName!));
+        }
+
+        var booking = snapshot.FindEntityType(typeof(Booking).FullName!)!;
+        Assert.Contains(booking.GetIndexes(), index => index.IsUnique && index.GetDatabaseName() == "ux_bookings_guest_id_idempotency_key");
+        Assert.Equal(6, booking.GetCheckConstraints().Count());
     }
 
     private (string? Table, string? Key) TableAndKey<T>()

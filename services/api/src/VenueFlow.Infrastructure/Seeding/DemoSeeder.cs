@@ -9,7 +9,7 @@ namespace VenueFlow.Infrastructure.Seeding;
 public sealed record SeedResult(int AccountsAdded, int AccountsAlreadyPresent, int VenuesAdded, int VenuesAlreadyPresent);
 
 /// <summary>
-/// Inserts the demo accounts and venues (with their room schedules) that are
+/// Inserts the demo accounts and venues (with their room schedules and pricing) that are
 /// not in the database yet.
 /// Running it twice changes nothing; rows that already exist are left as they
 /// are (including their passwords), so to start over reset the database
@@ -81,7 +81,27 @@ public static class DemoSeeder
             .ToList();
         db.RoomSchedules.AddRange(newSchedules);
 
-        if (newAccounts.Count > 0 || missing.Count > 0 || newSchedules.Count > 0)
+        // Same for pricing: demo venues without a saved price list get the demo one.
+        var pricing = DemoPricing.Build();
+        var pricingVenueIds = pricing.Keys.ToList();
+        var storedVenues = await db.Venues
+            .Where(venue => pricingVenueIds.Contains(venue.Id))
+            .Select(venue => venue.Id)
+            .ToListAsync(cancellationToken);
+        var pricedVenues = await db.VenuePricing
+            .Where(item => pricingVenueIds.Contains(item.VenueId))
+            .Select(item => item.VenueId)
+            .ToListAsync(cancellationToken);
+        var newPricing = storedVenues
+            .Concat(missing.Select(venue => venue.Id))
+            .Distinct()
+            .Except(pricedVenues)
+            .Where(pricing.ContainsKey)
+            .Select(venueId => pricing[venueId])
+            .ToList();
+        db.VenuePricing.AddRange(newPricing);
+
+        if (newAccounts.Count > 0 || missing.Count > 0 || newSchedules.Count > 0 || newPricing.Count > 0)
         {
             await db.SaveChangesAsync(cancellationToken);
         }

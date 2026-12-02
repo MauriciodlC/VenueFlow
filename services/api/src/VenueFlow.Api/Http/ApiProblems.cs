@@ -13,6 +13,28 @@ internal static class ApiProblems
     {
         "venue_not_editable",
         "venue_status_transition_invalid",
+        "currency_mismatch",
+        "inventory_unavailable",
+        "quote_expired",
+        "hold_expired",
+        "hold_already_confirmed",
+        "idempotency_key_reused",
+    };
+
+    // Problems with the request's headers rather than its body.
+    private static readonly HashSet<string> BadRequestCodes = new(StringComparer.Ordinal)
+    {
+        "idempotency_key_required",
+        "idempotency_key_invalid",
+    };
+
+    // The guest's own resources by id; someone else's looks the same as a missing one.
+    // (Domain rules such as a body naming a foreign room keep 422 room_not_found.)
+    private static readonly HashSet<string> NotFoundCodes = new(StringComparer.Ordinal)
+    {
+        "quote_not_found",
+        "hold_not_found",
+        "booking_not_found",
     };
 
     public static IResult Problem(int status, string code, string detail) =>
@@ -21,9 +43,19 @@ internal static class ApiProblems
             detail: detail,
             extensions: new Dictionary<string, object?> { ["code"] = code });
 
+    /// <summary>
+    /// 409 for state conflicts, 400 for bad headers, 404 for a guest's resource
+    /// that is missing or not theirs, else 422.
+    /// </summary>
     public static IResult FromDomain(DomainException error) =>
         Problem(
-            ConflictCodes.Contains(error.Code) ? StatusCodes.Status409Conflict : StatusCodes.Status422UnprocessableEntity,
+            error.Code switch
+            {
+                _ when ConflictCodes.Contains(error.Code) => StatusCodes.Status409Conflict,
+                _ when BadRequestCodes.Contains(error.Code) => StatusCodes.Status400BadRequest,
+                _ when NotFoundCodes.Contains(error.Code) => StatusCodes.Status404NotFound,
+                _ => StatusCodes.Status422UnprocessableEntity,
+            },
             error.Code,
             error.Message);
 
