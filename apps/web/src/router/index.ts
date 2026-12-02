@@ -26,6 +26,18 @@ export const router = createRouter({
       meta: { title: 'Venue' },
     },
     {
+      path: '/bookings/review/:holdId',
+      name: 'booking-review',
+      component: () => import('@/views/BookingReviewView.vue'),
+      meta: { title: 'Review booking', roles: ['guest'] },
+    },
+    {
+      path: '/bookings/:bookingId',
+      name: 'booking',
+      component: () => import('@/views/BookingConfirmationView.vue'),
+      meta: { title: 'Booking', roles: ['guest'] },
+    },
+    {
       path: '/me/bookings',
       name: 'my-bookings',
       component: () => import('@/views/MyBookingsView.vue'),

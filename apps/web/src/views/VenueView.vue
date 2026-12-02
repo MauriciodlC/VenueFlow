@@ -13,6 +13,8 @@ import {
   type VenueDetail,
 } from '@/api/discovery'
 import { ApiError } from '@/api/client'
+import { placeHold } from '@/api/bookings'
+import { forgetIntent, intentKey } from '@/booking/intentKeys'
 import PriceBreakdown from '@/components/discovery/PriceBreakdown.vue'
 import { parseSearchQuery } from '@/discovery/searchQuery'
 import { todayIn } from '@/inventory/calendar'
@@ -38,6 +40,7 @@ const quoting = ref(false)
 const quoteError = ref<string | null>(null)
 const saved = ref<Quote | null>(null)
 const saving = ref(false)
+const holding = ref(false)
 
 const date = ref('')
 const guests = ref(1)
@@ -118,6 +121,43 @@ async function save() {
     }
   } finally {
     saving.value = false
+  }
+}
+
+/** Claim the seats for 10 minutes and move on to the review page. */
+async function hold() {
+  const quoteId = saved.value?.id
+  if (!quoteId || holding.value) return
+  holding.value = true
+  quoteError.value = null
+  try {
+    const result = await placeHold(quoteId, intentKey('hold', quoteId))
+    await router.push({ name: 'booking-review', params: { holdId: result.value.id } })
+  } catch (problem) {
+    quoteError.value = message(problem, 'We could not reach VenueFlow. Try again; your seats will not be held twice.')
+    if (problem instanceof ApiError && problem.code === 'inventory_unavailable') {
+      // Someone else took the seats first: a new attempt needs a new key, and
+      // the slot list should show what is really left.
+      forgetIntent('hold', quoteId)
+      quoteError.value = 'Those seats were just taken. Pick another slot.'
+      await refreshAvailability()
+    } else if (problem instanceof ApiError && problem.code === 'quote_expired') {
+      forgetIntent('hold', quoteId)
+      saved.value = null
+      quoteError.value = 'This price expired after 15 minutes. Save the quote again to see the current price.'
+    }
+  } finally {
+    holding.value = false
+  }
+}
+
+async function refreshAvailability() {
+  const current = venue.value
+  if (!current) return
+  try {
+    availability.value = await getAvailability(current.id, date.value, search.value.guests)
+  } catch {
+    // Keep the list we have; the error above already tells the guest what happened.
   }
 }
 
@@ -290,12 +330,19 @@ function expiresAt(value: string, timeZoneId: string): string {
             :loading="quoting"
           />
           <template v-if="quote && !quoting">
-            <p
-              v-if="saved?.expiresAtUtc"
-              class="success"
-            >
-              Quote saved. This price is held for you until {{ expiresAt(saved.expiresAtUtc, saved.slot.timeZoneId) }}.
-            </p>
+            <template v-if="saved?.expiresAtUtc">
+              <p class="success">
+                Quote saved. This price is held for you until {{ expiresAt(saved.expiresAtUtc, saved.slot.timeZoneId) }}.
+              </p>
+              <button
+                type="button"
+                :disabled="holding"
+                data-testid="hold-seats"
+                @click="hold"
+              >
+                {{ holding ? 'Holding seats…' : 'Hold seats and review' }}
+              </button>
+            </template>
             <button
               v-else-if="session.hasRole('guest')"
               type="button"

@@ -523,3 +523,35 @@ button.slot-choice[aria-pressed='true'] .hint {
   border-top: 1px solid #d0d5dd;
   font-weight: 700;
 }
+
+.hold-timer-label {
+  margin: 0;
+  color: #52606d;
+}
+
+.hold-timer {
+  margin: 0.2rem 0 0.6rem;
+  font-size: 2.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hold-panel[data-status='expired'] {
+  border-color: #f79009;
+}
+
+.booking-confirmation dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+}
+
+.booking-confirmation dt {
+  color: #52606d;
+}
+
+.confirmation-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.05em;
+}

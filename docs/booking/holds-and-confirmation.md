@@ -79,6 +79,28 @@ A hold can be confirmed once. A second confirm with a *new* key returns `409 hol
 
 Clients should create one key per user intent ("hold this quote", "confirm this hold") and reuse it on every retry of that intent, including after a timeout.
 
+## Sequence
+
+```mermaid
+sequenceDiagram
+    actor G as Guest (browser tab)
+    participant W as Vue app
+    participant A as API
+    participant D as PostgreSQL
+    G->>W: Save quote, "Hold seats"
+    W->>A: POST /api/holds (Idempotency-Key: hold-…)
+    A->>D: BEGIN; upsert slot row; SELECT … FOR UPDATE
+    A->>D: count reserved seats, INSERT hold, bump version; COMMIT
+    A-->>W: 201 hold (expiresAtUtc, serverNowUtc)
+    W->>G: /bookings/review/:holdId with countdown
+    G->>W: "Confirm booking"
+    W->>A: POST /api/bookings/confirm (Idempotency-Key: confirm-…)
+    A->>D: BEGIN; lock slot row → hold row
+    A->>D: INSERT booking + outbox event, hold → Confirmed; COMMIT
+    A-->>W: 201 booking (confirmationCode)
+    W->>G: /bookings/:bookingId
+```
+
 ## Errors
 
 | Status | Code | When |
@@ -90,6 +112,22 @@ Clients should create one key per user intent ("hold this quote", "confirm this 
 | 409 | `quote_expired`, `hold_expired`, `hold_already_confirmed`, `idempotency_key_reused` | see above |
 | 422 | `slot_in_past` | the slot has already started |
 
+## The web client
+
+- **One key per intent and tab.** `apps/web/src/booking/intentKeys.ts` creates the key on the first attempt ("hold this quote", "confirm this hold") and keeps it in `sessionStorage`. A retry after a timeout or a reload sends the same key and gets the first result back. A second tab has its own storage, so its key differs and the API answers `409 hold_already_confirmed`; the review page then links to the booking that exists.
+- **The countdown follows the server.** Hold responses carry `serverNowUtc`. `holdClock.ts` measures the gap to the device clock once per response and counts down on server time. At zero the page asks the API again instead of deciding by itself, and confirming after that gets `409 hold_expired` anyway.
+- **Screen readers** hear the time left once a minute, then every 15 seconds in the last minute, not every second.
+- A network failure on confirm says the booking may not be confirmed yet and that trying again cannot book twice.
+
+## Payment failures (design, not built)
+
+The demo takes no payment. When a payment provider is added, the order stays the same: hold → payment → confirm.
+
+1. Create the payment intent with the hold id as the provider's idempotency key, outside any database transaction, and only while the hold is active. The hold's expiry is not extended for a slow payment.
+2. Confirm only after the provider reports success. Confirm runs exactly as above, so a payment that succeeds after the hold ran out ends in `409 hold_expired`, and the payment is refunded automatically (an outbox event drives the refund, never a call made inside the booking transaction).
+3. A declined or failed payment changes nothing in the database: the hold stays active until it expires, and the guest may retry with the same intent.
+4. If the provider's answer is unknown (timeout), the client retries with the same confirm key; the provider's webhook is the source of truth and is recorded idempotently by payment id.
+
 ## Outbox
 
 `booking.confirmed` carries `bookingId`, `confirmationCode`, `guestId`, `holdId`, `quoteId`, `venueId`, `roomId`, `slotStartUtc`, `slotEndUtc`, `quantity`, `currency` and `totalMinor`. It has no email address, name or free text. Rows start with `dispatched_at_utc = NULL`, and the partial index `ix_outbox_events_pending` serves a dispatcher reading the oldest undispatched rows. The unique `(type, aggregate_id)` index means a booking can never have two confirmation events. Consumers should still de-duplicate on the event `id`.
@@ -98,4 +136,8 @@ Clients should create one key per user intent ("hold this quote", "confirm this 
 
 - The dispatcher that publishes outbox rows, and a background sweep that marks every expired hold. Today, expired holds are marked lazily (step 7) and are never counted, whatever their stored status.
 - Releasing a hold early, cancellation and refunds (these use `BookingLifecycle`, which already defines the allowed moves).
-- A committed concurrency test suite against PostgreSQL. The API tests run on EF Core's in-memory provider, which checks the rules but not the row locks.
+- Payments (see above).
+
+## Tests on PostgreSQL
+
+`tests/VenueFlow.Tests/Concurrency` runs against a real server when `VENUEFLOW_TEST_POSTGRES` holds a connection string for a role that may create databases (each run migrates a fresh database); without it the tests are skipped. They send 50 requests at once: 50 guests racing for one slot, 50 retries with one key, and 50 confirms of one hold with different keys. CI runs them in the `api-postgres` job.

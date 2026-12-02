@@ -148,7 +148,76 @@ describe('VenueView', () => {
     await flushPromises()
 
     expect(wrapper.get('.success').text()).toContain('Quote saved')
-    expect(wrapper.find('aside button').exists()).toBe(false)
+    expect(wrapper.findAll('aside button').map((button) => button.text())).toEqual(['Hold seats and review'])
+  })
+
+  it('holds the saved quote with one key per tab and opens the review page', async () => {
+    const keys: string[] = []
+    let attempts = 0
+    api({
+      '/api/quotes/preview': () => json(200, preview),
+      '/api/quotes': () =>
+        json(201, { ...preview, id: 'q1', createdAtUtc: '2026-11-26T10:00:00+00:00', expiresAtUtc: '2026-11-26T10:15:00+00:00' }),
+      '/api/holds': (init) => {
+        keys.push((init?.headers as Record<string, string>)['Idempotency-Key']!)
+        attempts++
+        // The first attempt fails like a dropped connection; the retry must reuse its key.
+        if (attempts === 1) throw new TypeError('Failed to fetch')
+        return json(201, { id: 'h1' })
+      },
+    })
+    sessionStorage.clear()
+    const session = useSessionStore()
+    session.user = { id: 'g1', email: 'guest@example.test', displayName: 'Gina Guest', role: 'guest' }
+    const { wrapper, router } = await mountAt('/venues/v1?date=2026-12-01&guests=3')
+    router.addRoute({ path: '/bookings/review/:holdId', name: 'booking-review', component: Stub })
+    await flushPromises()
+    await wrapper.get('.slot-choice').trigger('click')
+    await flushPromises()
+    await wrapper.get('aside button').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-testid="hold-seats"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('aside [role="alert"]').text()).toContain('will not be held twice')
+
+    await wrapper.get('[data-testid="hold-seats"]').trigger('click')
+    await flushPromises()
+
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toMatch(/^hold-/)
+    expect(keys[1]).toBe(keys[0])
+    expect(router.currentRoute.value.fullPath).toBe('/bookings/review/h1')
+  })
+
+  it('refreshes the slots when the seats were taken before the hold', async () => {
+    let availabilityCalls = 0
+    api({
+      '/api/venues/v1/availability': () => {
+        availabilityCalls++
+        return json(200, availability)
+      },
+      '/api/quotes/preview': () => json(200, preview),
+      '/api/quotes': () =>
+        json(201, { ...preview, id: 'q1', createdAtUtc: '2026-11-26T10:00:00+00:00', expiresAtUtc: '2026-11-26T10:15:00+00:00' }),
+      '/api/holds': () => json(409, { code: 'inventory_unavailable', detail: 'Not enough seats left.' }),
+    })
+    sessionStorage.clear()
+    const session = useSessionStore()
+    session.user = { id: 'g1', email: 'guest@example.test', displayName: 'Gina Guest', role: 'guest' }
+    const { wrapper } = await mountAt('/venues/v1?date=2026-12-01&guests=3')
+    await flushPromises()
+    await wrapper.get('.slot-choice').trigger('click')
+    await flushPromises()
+    await wrapper.get('aside button').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-testid="hold-seats"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('aside [role="alert"]').text()).toBe('Those seats were just taken. Pick another slot.')
+    expect(availabilityCalls).toBe(2)
+    expect(sessionStorage.getItem('venueflow:intent:hold:q1')).toBeNull()
   })
 
   it('sends the shown currency when saving and re-prices after a currency change', async () => {
