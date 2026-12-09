@@ -15,6 +15,8 @@ public sealed class OutboxEvent
 
     public const string BookingCancelled = "booking.cancelled";
 
+    public const string BookingCheckedIn = "booking.checked_in";
+
     private OutboxEvent()
     {
         // Used by EF Core.

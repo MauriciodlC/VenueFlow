@@ -151,6 +151,52 @@ public sealed class Booking
         return new CancellationResult(cancellation, refund, changes);
     }
 
+    /// <summary>How long before the slot starts a host can check guests in.</summary>
+    public static readonly TimeSpan CheckInOpensBefore = TimeSpan.FromMinutes(30);
+
+    /// <summary>The first instant a booking for a slot starting at <paramref name="slotStartUtc"/> can be checked in.</summary>
+    public static DateTimeOffset CheckInOpensAt(DateTimeOffset slotStartUtc) => slotStartUtc - CheckInOpensBefore;
+
+    /// <summary>
+    /// Marks the guests as arrived. Only a confirmed booking can be checked in,
+    /// from <see cref="CheckInOpensBefore"/> before the slot starts until it ends
+    /// (the end is exclusive). A booking that is already checked in fails with
+    /// <c>booking_already_checked_in</c> so callers can answer with the first check-in.
+    /// </summary>
+    public BookingStatusChange CheckIn(Guid hostId, DateTimeOffset slotStartUtc, DateTimeOffset slotEndUtc, DateTimeOffset now)
+    {
+        if (hostId == Guid.Empty)
+        {
+            throw new DomainException("booking_actor_required", "A check-in needs the host who made it.");
+        }
+
+        switch (Status)
+        {
+            case BookingStatus.Confirmed:
+                break;
+            case BookingStatus.CheckedIn:
+                throw new DomainException("booking_already_checked_in", "These guests are already checked in.");
+            default:
+                throw new DomainException(
+                    "booking_not_checkable",
+                    $"A {BookingLifecycle.WireName(Status)} booking cannot be checked in.");
+        }
+
+        if (now < CheckInOpensAt(slotStartUtc))
+        {
+            throw new DomainException(
+                "check_in_not_open",
+                $"Check-in opens {CheckInOpensBefore.TotalMinutes:0} minutes before the booking starts.");
+        }
+
+        if (now >= slotEndUtc)
+        {
+            throw new DomainException("check_in_closed", "This booking has already ended, so it can no longer be checked in.");
+        }
+
+        return MoveTo(BookingStatus.CheckedIn, TrimToMicroseconds(now), hostId, BookingStatusChange.HostCheckedIn);
+    }
+
     public bool HoldsCapacity => BookingLifecycle.HoldsCapacity.Contains(Status);
 
     /// <summary>A new random code (40 bits of entropy). Uniqueness is enforced by the database.</summary>

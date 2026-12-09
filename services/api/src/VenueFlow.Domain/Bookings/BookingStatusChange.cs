@@ -15,6 +15,8 @@ public sealed class BookingStatusChange
 
     public const string RefundRequested = "refund_requested";
 
+    public const string HostCheckedIn = "host_checked_in";
+
     public const string SystemChange = "system";
 
     private BookingStatusChange()

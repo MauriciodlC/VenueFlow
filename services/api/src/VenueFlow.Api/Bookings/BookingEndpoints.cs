@@ -4,6 +4,7 @@ using VenueFlow.Api.Http;
 using VenueFlow.Api.Pricing;
 using VenueFlow.Domain;
 using VenueFlow.Domain.Bookings;
+using VenueFlow.Domain.Pricing;
 using VenueFlow.Infrastructure.Bookings;
 using VenueFlow.Infrastructure.Persistence;
 
@@ -18,6 +19,8 @@ namespace VenueFlow.Api.Bookings;
 internal static class BookingEndpoints
 {
     public const string ReplayedHeader = "Idempotent-Replayed";
+
+    public const int MaxListed = 100;
 
     public static void MapBookingEndpoints(this IEndpointRouteBuilder app)
     {
@@ -39,6 +42,12 @@ internal static class BookingEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         var bookings = app.MapGroup("/api/bookings").WithTags("Bookings").RequireAuthorization(AuthPolicies.Guest);
+
+        bookings.MapGet("/", ListAsync)
+            .WithName("ListMyBookings")
+            .WithSummary($"The signed-in guest's bookings: when=upcoming (default; not yet ended, soonest first) or when=past (newest first); at most {MaxListed}")
+            .Produces<IReadOnlyList<GuestBookingSummaryResponse>>()
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         bookings.MapPost("/confirm", ConfirmAsync)
             .WithName("ConfirmBooking")
@@ -154,6 +163,51 @@ internal static class BookingEndpoints
         }
 
         return Results.Created($"/api/bookings/{outcome.Booking.Id}", response);
+    }
+
+    private static async Task<IResult> ListAsync(string? when, HttpContext http, VenueFlowDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var guestId = http.User.UserId();
+        var past = (when ?? "upcoming").Trim().ToLowerInvariant() switch
+        {
+            "upcoming" => false,
+            "past" => true,
+            _ => (bool?)null,
+        };
+        if (past is null)
+        {
+            return ApiProblems.Problem(StatusCodes.Status422UnprocessableEntity, "when_invalid", "when must be upcoming or past.");
+        }
+
+        var now = clock.GetUtcNow();
+        var rows =
+            from booking in db.Bookings.AsNoTracking()
+            join slot in db.InventorySlots on booking.SlotId equals slot.Id
+            join room in db.Rooms on slot.RoomId equals room.Id
+            join venue in db.Venues on room.VenueId equals venue.Id
+            where booking.GuestId == guestId && (past.Value ? slot.EndUtc <= now : slot.EndUtc > now)
+            select new { Booking = booking, slot.StartUtc, slot.EndUtc, VenueId = venue.Id, VenueName = venue.Name, venue.TimeZoneId, RoomName = room.Name };
+        var ordered = past.Value
+            ? rows.OrderByDescending(row => row.StartUtc).ThenBy(row => row.Booking.Id)
+            : rows.OrderBy(row => row.StartUtc).ThenBy(row => row.Booking.Id);
+        var found = await ordered.Take(MaxListed).ToListAsync(cancellationToken);
+        return Results.Ok(found
+            .Select(row => new GuestBookingSummaryResponse(
+                row.Booking.Id,
+                row.Booking.ConfirmationCode,
+                BookingLifecycle.WireName(row.Booking.Status),
+                row.VenueId,
+                row.VenueName,
+                row.RoomName,
+                row.TimeZoneId,
+                row.StartUtc,
+                row.EndUtc,
+                row.Booking.Quantity,
+                row.Booking.Currency,
+                Currencies.Exponent(row.Booking.Currency),
+                row.Booking.TotalMinor,
+                row.Booking.ConfirmedAtUtc))
+            .ToList());
     }
 
     private static async Task<IResult> GetBookingAsync(Guid bookingId, HttpContext http, VenueFlowDbContext db, CancellationToken cancellationToken)

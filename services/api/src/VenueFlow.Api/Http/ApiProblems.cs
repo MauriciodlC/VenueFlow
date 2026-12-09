@@ -23,6 +23,10 @@ internal static class ApiProblems
         "booking_already_cancelled",
         "booking_not_cancellable",
         "cancellation_terms_changed",
+        "booking_already_checked_in",
+        "booking_not_checkable",
+        "check_in_not_open",
+        "check_in_closed",
     };
 
     // Problems with the request's headers rather than its body.

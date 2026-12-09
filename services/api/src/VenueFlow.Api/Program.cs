@@ -122,6 +122,7 @@ app.MapHostPricingEndpoints();
 app.MapDiscoveryEndpoints();
 app.MapQuoteEndpoints();
 app.MapBookingEndpoints();
+app.MapHostBookingEndpoints();
 
 await app.RunAsync();
 

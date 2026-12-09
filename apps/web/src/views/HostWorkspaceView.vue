@@ -68,7 +68,7 @@ onMounted(async () => {
             Status
           </th>
           <th scope="col">
-            <span class="visually-hidden">Calendar</span>
+            <span class="visually-hidden">Calendar and bookings</span>
           </th>
         </tr>
       </thead>
@@ -97,9 +97,23 @@ onMounted(async () => {
             >
               Calendar
             </RouterLink>
+            <RouterLink
+              v-if="venue.roomCount > 0"
+              class="table-link"
+              :to="{ name: 'host-venue-bookings', params: { id: venue.id } }"
+              :aria-label="`Bookings for ${venue.name}`"
+            >
+              Bookings
+            </RouterLink>
           </td>
         </tr>
       </tbody>
     </table>
   </section>
 </template>
+
+<style scoped>
+.table-link {
+  margin-left: 0.75rem;
+}
+</style>

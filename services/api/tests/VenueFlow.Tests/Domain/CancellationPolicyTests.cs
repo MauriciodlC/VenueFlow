@@ -169,7 +169,7 @@ public sealed class CancellationPolicyTests
 
     private static string Code(Action action) => Assert.Throws<DomainException>(action).Code;
 
-    private static Booking ConfirmedBooking(long total)
+    internal static Booking ConfirmedBooking(long total)
     {
         var now = SlotStart - TimeSpan.FromDays(20);
         var candidate = new SlotCandidate(
