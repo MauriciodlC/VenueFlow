@@ -393,7 +393,7 @@ public sealed class SchemaIntegrityTests : IDisposable
     [Fact]
     public void Migration_snapshot_includes_holds_bookings_and_outbox()
     {
-        Assert.Equal("20261127000244_HoldsBookingsAndOutbox", _db.Database.GetMigrations().Last());
+        Assert.Contains("20261127000244_HoldsBookingsAndOutbox", _db.Database.GetMigrations());
 
         var snapshot = _db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
         foreach (var type in new[] { typeof(Hold), typeof(Booking), typeof(OutboxEvent) })
@@ -404,6 +404,49 @@ public sealed class SchemaIntegrityTests : IDisposable
         var booking = snapshot.FindEntityType(typeof(Booking).FullName!)!;
         Assert.Contains(booking.GetIndexes(), index => index.IsUnique && index.GetDatabaseName() == "ux_bookings_guest_id_idempotency_key");
         Assert.Equal(6, booking.GetCheckConstraints().Count());
+    }
+
+    [Fact]
+    public void Cancellations_refunds_and_status_changes_are_recorded_once_with_restrictive_references()
+    {
+        Assert.Equal(("booking_cancellations", "pk_booking_cancellations"), TableAndKey<BookingCancellation>());
+        Assert.Equal(("refund_ledger_entries", "pk_refund_ledger_entries"), TableAndKey<RefundLedgerEntry>());
+        Assert.Equal(("booking_status_changes", "pk_booking_status_changes"), TableAndKey<BookingStatusChange>());
+
+        var cancellation = Model.FindEntityType(typeof(BookingCancellation))!;
+        var ledger = Model.FindEntityType(typeof(RefundLedgerEntry))!;
+        var changes = Model.FindEntityType(typeof(BookingStatusChange))!;
+        Assert.All(
+            cancellation.GetForeignKeys().Concat(ledger.GetForeignKeys()).Concat(changes.GetForeignKeys()),
+            foreignKey => Assert.Equal(DeleteBehavior.Restrict, foreignKey.DeleteBehavior));
+        Assert.True(Assert.Single(cancellation.GetIndexes(), index => index.GetDatabaseName() == "ux_booking_cancellations_booking_id").IsUnique);
+        Assert.Equal(
+            new[] { nameof(RefundLedgerEntry.BookingId), nameof(RefundLedgerEntry.Kind) },
+            Assert.Single(ledger.GetIndexes(), index => index.IsUnique).Properties.Select(property => property.Name));
+        Assert.Equal(
+            new[] { nameof(BookingStatusChange.BookingId), nameof(BookingStatusChange.Version) },
+            Assert.Single(changes.GetIndexes(), index => index.IsUnique).Properties.Select(property => property.Name));
+        Assert.Equal(
+            "refund_minor >= 0 AND fee_minor >= 0 AND refund_minor + fee_minor = total_minor",
+            Assert.Single(cancellation.GetCheckConstraints(), check => check.Name == "ck_booking_cancellations_amounts").Sql);
+        Assert.Equal(
+            $"kind IN ({string.Join(", ", Enum.GetNames<RefundLedgerEntryKind>().Select(name => $"'{name}'"))})",
+            Assert.Single(ledger.GetCheckConstraints(), check => check.Name == "ck_refund_ledger_entries_kind").Sql);
+        Assert.Equal(
+            $"to_status IN ({string.Join(", ", Enum.GetNames<BookingStatus>().Select(name => $"'{name}'"))})",
+            Assert.Single(changes.GetCheckConstraints(), check => check.Name == "ck_booking_status_changes_to_status").Sql);
+    }
+
+    [Fact]
+    public void Latest_migration_adds_cancellations_and_the_refund_ledger()
+    {
+        Assert.Equal("20261209134852_BookingCancellationsAndRefundLedger", _db.Database.GetMigrations().Last());
+
+        var snapshot = _db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+        foreach (var type in new[] { typeof(BookingCancellation), typeof(RefundLedgerEntry), typeof(BookingStatusChange) })
+        {
+            Assert.NotNull(snapshot.FindEntityType(type.FullName!));
+        }
     }
 
     private (string? Table, string? Key) TableAndKey<T>()

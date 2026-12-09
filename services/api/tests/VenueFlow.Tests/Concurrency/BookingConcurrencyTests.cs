@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using VenueFlow.Api.Bookings;
 using VenueFlow.Api.Pricing;
 using VenueFlow.Domain.Bookings;
+using VenueFlow.Domain.Messaging;
+using VenueFlow.Infrastructure.Bookings;
 using VenueFlow.Infrastructure.Persistence;
 using VenueFlow.Infrastructure.Seeding;
 using VenueFlow.Tests.Api;
@@ -130,6 +132,83 @@ public sealed class BookingConcurrencyTests(PostgresBookingFactory factory) : IC
         Assert.Equal(1, await db.Bookings.CountAsync(item => item.HoldId == holdId));
     }
 
+    [PostgresFact]
+    public async Task Fifty_simultaneous_cancels_of_one_booking_cancel_it_once_and_owe_one_refund()
+    {
+        // Nine or more days out, so the whole total is refunded.
+        var start = DemoDates.Utc(Madrid, DemoDates.Next(DayOfWeek.Tuesday, minDaysAhead: 9), new TimeOnly(10, 0));
+        using var guest = await SignInAsync(2);
+        var quote = await SaveQuoteAsync(guest, start, party: 4);
+        var holdId = (await PostAsync(guest, "/api/holds", new { quoteId = quote.Id }, "cancel-race-hold")).Read<HoldResponse>().Id;
+        var booking = (await PostAsync(guest, "/api/bookings/confirm", new { holdId }, "cancel-race-confirm")).Read<BookingResponse>();
+
+        var cancels = await AllAtOnceAsync(50, _ => PostAsync(guest, $"/api/bookings/{booking.Id}/cancel", new { expectedRefundMinor = booking.TotalMinor }, "unused-key"));
+
+        Assert.Single(cancels, result => result.Status == HttpStatusCode.Created);
+        Assert.Equal(49, cancels.Count(result => result.Status == HttpStatusCode.OK && result.Replayed));
+        Assert.Single(cancels.Select(result => result.Read<CancellationResponse>().Id).Distinct());
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<VenueFlowDbContext>();
+        var stored = await db.Bookings.SingleAsync(item => item.Id == booking.Id);
+        Assert.Equal((BookingStatus.RefundPending, 3), (stored.Status, stored.Version));
+        Assert.Equal(1, await db.BookingCancellations.CountAsync(item => item.BookingId == booking.Id));
+        Assert.Equal(booking.TotalMinor, (await db.RefundLedgerEntries.SingleAsync(item => item.BookingId == booking.Id)).AmountMinor);
+        Assert.Equal([1, 2, 3], await db.BookingStatusChanges.Where(item => item.BookingId == booking.Id).OrderBy(item => item.Version).Select(item => item.Version).ToListAsync());
+        Assert.Equal(2, await db.OutboxEvents.CountAsync(item => item.AggregateId == booking.Id));
+
+        // The four seats are free again and can be held by the next guest.
+        using var next = await SignInAsync(3);
+        var nextQuote = await SaveQuoteAsync(next, start, party: QuietRoomSeats);
+        Assert.Equal(HttpStatusCode.Created, (await PostAsync(next, "/api/holds", new { quoteId = nextQuote.Id }, "cancel-race-next-hold")).Status);
+    }
+
+    [PostgresFact]
+    public async Task Twenty_desks_checking_in_one_booking_check_it_in_once()
+    {
+        var start = DemoDates.Utc(Madrid, DemoDates.Next(DayOfWeek.Wednesday, minDaysAhead: 9), new TimeOnly(10, 0));
+        using var guest = await SignInAsync(4);
+        var quote = await SaveQuoteAsync(guest, start, party: 2);
+        var holdId = (await PostAsync(guest, "/api/holds", new { quoteId = quote.Id }, "checkin-race-hold")).Read<HoldResponse>().Id;
+        var booking = (await PostAsync(guest, "/api/bookings/confirm", new { holdId }, "checkin-race-confirm")).Read<BookingResponse>();
+
+        // The live API's clock can't move, so each desk is a coordinator with
+        // its own connection and a clock ten minutes before the start.
+        var desk = new FixedClock(start.AddMinutes(-10));
+        var scopes = Enumerable.Range(0, 20).Select(_ => factory.Services.CreateAsyncScope()).ToList();
+        try
+        {
+            using var gate = new SemaphoreSlim(0);
+            var attempts = scopes
+                .Select(scope => Task.Run(async () =>
+                {
+                    var coordinator = new BookingCoordinator(scope.ServiceProvider.GetRequiredService<VenueFlowDbContext>(), desk);
+                    await gate.WaitAsync();
+                    return await coordinator.CheckInAsync(DemoAccounts.HostId, booking.Id, CancellationToken.None);
+                }))
+                .ToList();
+            gate.Release(attempts.Count);
+            var outcomes = await Task.WhenAll(attempts);
+
+            Assert.Single(outcomes, outcome => !outcome.Replayed);
+            Assert.Single(outcomes.Select(outcome => outcome.CheckedInAtUtc).Distinct());
+        }
+        finally
+        {
+            foreach (var scope in scopes)
+            {
+                await scope.DisposeAsync();
+            }
+        }
+
+        await using var check = factory.Services.CreateAsyncScope();
+        var db = check.ServiceProvider.GetRequiredService<VenueFlowDbContext>();
+        var stored = await db.Bookings.SingleAsync(item => item.Id == booking.Id);
+        Assert.Equal((BookingStatus.CheckedIn, 2), (stored.Status, stored.Version));
+        Assert.Equal([1, 2], await db.BookingStatusChanges.Where(item => item.BookingId == booking.Id).OrderBy(item => item.Version).Select(item => item.Version).ToListAsync());
+        Assert.Equal(1, await db.OutboxEvents.CountAsync(item => item.AggregateId == booking.Id && item.Type == OutboxEvent.BookingCheckedIn));
+    }
+
     private static DateTimeOffset SlotStart(DayOfWeek day, TimeOnly time) =>
         DemoDates.Utc(Madrid, DemoDates.Next(day), time);
 
@@ -184,4 +263,9 @@ public sealed class BookingConcurrencyTests(PostgresBookingFactory factory) : IC
     {
         public T Read<T>() => System.Text.Json.JsonSerializer.Deserialize<T>(Body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
     }
+}
+
+internal sealed class FixedClock(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now;
 }

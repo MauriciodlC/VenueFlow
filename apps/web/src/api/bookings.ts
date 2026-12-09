@@ -60,3 +60,85 @@ export async function confirmBooking(holdId: string, idempotencyKey: string): Pr
 export async function getBooking(id: string): Promise<Booking> {
   return (await apiRequest<Booking>(`/api/bookings/${encodeURIComponent(id)}`)).data
 }
+
+/** One row of "My bookings": where and when (UTC plus the venue's zone) and the confirmed total. */
+export interface BookingSummary {
+  id: string
+  confirmationCode: string
+  status: BookingStatus
+  venueId: string
+  venueName: string
+  roomName: string
+  timeZoneId: string
+  slotStartUtc: string
+  slotEndUtc: string
+  quantity: number
+  currency: string
+  currencyExponent: number
+  totalMinor: number
+  confirmedAtUtc: string
+}
+
+export type BookingStatus = 'confirmed' | 'checked_in' | 'completed' | 'cancelled' | 'no_show' | 'refund_pending' | 'refunded'
+
+export type BookingListPeriod = 'upcoming' | 'past'
+
+export async function listMyBookings(when: BookingListPeriod): Promise<BookingSummary[]> {
+  return (await apiRequest<BookingSummary[]>(`/api/bookings?when=${when}`)).data
+}
+
+export interface CancellationTerms {
+  policyVersion: string
+  windowCode: 'full_refund' | 'half_refund' | 'no_refund'
+  noticeMinutes: number
+  refundBasisPoints: number
+  currency: string
+  totalMinor: number
+  refundMinor: number
+  feeMinor: number
+}
+
+export interface CancellationWindow {
+  code: string
+  minimumNoticeMinutes: number
+  refundBasisPoints: number
+  cancelByUtc: string
+}
+
+/** What cancelling now would give; `terms` is null when `cancellable` is false (see `refusalCode`). */
+export interface CancellationPreview {
+  bookingId: string
+  bookingStatus: BookingStatus
+  slotStartUtc: string
+  serverNowUtc: string
+  cancellable: boolean
+  refusalCode: string | null
+  terms: CancellationTerms | null
+  windows: CancellationWindow[]
+}
+
+export interface Cancellation {
+  id: string
+  bookingId: string
+  bookingStatus: BookingStatus
+  cancelledAtUtc: string
+  refundStatus: 'none' | 'pending' | 'settled'
+  terms: CancellationTerms
+}
+
+export async function getCancellationPreview(bookingId: string): Promise<CancellationPreview> {
+  return (await apiRequest<CancellationPreview>(`/api/bookings/${encodeURIComponent(bookingId)}/cancellation-preview`)).data
+}
+
+/**
+ * Cancels with the refund the guest was shown: if a refund window closed in
+ * the meantime the API answers 409 `cancellation_terms_changed` and nothing changes.
+ */
+export async function cancelBooking(bookingId: string, expectedRefundMinor: number): Promise<Cancellation> {
+  return (
+    await apiRequest<Cancellation>(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+      method: 'POST',
+      body: { expectedRefundMinor },
+    })
+  ).data
+}

@@ -135,7 +135,7 @@ The demo takes no payment. When a payment provider is added, the order stays the
 ## Not built yet
 
 - The dispatcher that publishes outbox rows, and a background sweep that marks every expired hold. Today, expired holds are marked lazily (step 7) and are never counted, whatever their stored status.
-- Releasing a hold early, cancellation and refunds (these use `BookingLifecycle`, which already defines the allowed moves).
+- Releasing a hold early. Cancellation and the refund ledger are described in `cancellation-and-refunds.md`.
 - Payments (see above).
 
 ## Tests on PostgreSQL

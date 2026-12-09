@@ -64,4 +64,98 @@ internal static class BookingWire
             booking.TotalMinor,
             booking.ConfirmedAtUtc,
             quote);
+
+    public static CancellationTermsResponse ToResponse(CancellationTerms terms, string currency) =>
+        new(
+            terms.PolicyVersion,
+            terms.Window.Code,
+            terms.NoticeMinutes,
+            terms.Window.RefundBasisPoints,
+            currency,
+            terms.TotalMinor,
+            terms.RefundMinor,
+            terms.FeeMinor);
+
+    public static CancellationResponse ToResponse(BookingCancellation cancellation, Booking booking) =>
+        new(
+            cancellation.Id,
+            cancellation.BookingId,
+            BookingLifecycle.WireName(booking.Status),
+            cancellation.CancelledAtUtc,
+            cancellation.RefundMinor == 0 ? "none" : booking.Status == BookingStatus.Refunded ? "settled" : "pending",
+            new CancellationTermsResponse(
+                cancellation.PolicyVersion,
+                cancellation.WindowCode,
+                cancellation.NoticeMinutes,
+                cancellation.RefundBasisPoints,
+                cancellation.Currency,
+                cancellation.TotalMinor,
+                cancellation.RefundMinor,
+                cancellation.FeeMinor));
+
+    public static IReadOnlyList<CancellationWindowResponse> Windows(CancellationPolicy policy, DateTimeOffset slotStartUtc) =>
+        [.. policy.Windows.Select(window => new CancellationWindowResponse(
+            window.Code,
+            (int)window.MinimumNotice.TotalMinutes,
+            window.RefundBasisPoints,
+            slotStartUtc - window.MinimumNotice))];
+
+    public static BookingStatusChangeResponse ToResponse(BookingStatusChange change, Guid guestId) =>
+        new(
+            change.Version,
+            change.FromStatus is { } from ? BookingLifecycle.WireName(from) : null,
+            BookingLifecycle.WireName(change.ToStatus),
+            change.Reason,
+            change.ActorId == guestId,
+            change.OccurredAtUtc);
 }
+
+/// <summary>
+/// Cancel a booking. Optionally send the <c>refundMinor</c> the guest was shown
+/// as <c>expectedRefundMinor</c>: if a refund window closed in the meantime the
+/// request fails with <c>cancellation_terms_changed</c> and nothing changes.
+/// </summary>
+public sealed record CancelBookingRequest(long? ExpectedRefundMinor);
+
+/// <summary>One refund window: cancel at least <c>minimumNoticeMinutes</c> before the start (by <c>cancelByUtc</c>) to get <c>refundBasisPoints</c> back.</summary>
+public sealed record CancellationWindowResponse(string Code, int MinimumNoticeMinutes, int RefundBasisPoints, DateTimeOffset CancelByUtc);
+
+/// <summary>The refund and fee for a cancellation, in the booking's currency and minor units. They add up to the total.</summary>
+public sealed record CancellationTermsResponse(
+    string PolicyVersion,
+    string WindowCode,
+    int NoticeMinutes,
+    int RefundBasisPoints,
+    string Currency,
+    long TotalMinor,
+    long RefundMinor,
+    long FeeMinor);
+
+/// <summary>
+/// What cancelling now would do, shown before the guest decides. When
+/// <c>cancellable</c> is false, <c>refusalCode</c> says why and <c>terms</c> is null.
+/// </summary>
+public sealed record CancellationPreviewResponse(
+    Guid BookingId,
+    string BookingStatus,
+    DateTimeOffset SlotStartUtc,
+    DateTimeOffset ServerNowUtc,
+    bool Cancellable,
+    string? RefusalCode,
+    CancellationTermsResponse? Terms,
+    IReadOnlyList<CancellationWindowResponse> Windows);
+
+/// <summary>
+/// A stored cancellation. <c>refundStatus</c> is <c>none</c> (nothing owed),
+/// <c>pending</c> (owed, not yet settled by the sandbox) or <c>settled</c>.
+/// </summary>
+public sealed record CancellationResponse(
+    Guid Id,
+    Guid BookingId,
+    string BookingStatus,
+    DateTimeOffset CancelledAtUtc,
+    string RefundStatus,
+    CancellationTermsResponse Terms);
+
+/// <summary>One audited status change; <c>fromStatus</c> is null for the confirmation.</summary>
+public sealed record BookingStatusChangeResponse(int Version, string? FromStatus, string ToStatus, string Reason, bool ByGuest, DateTimeOffset OccurredAtUtc);

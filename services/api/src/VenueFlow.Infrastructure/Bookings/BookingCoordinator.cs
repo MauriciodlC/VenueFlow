@@ -18,6 +18,12 @@ public sealed record HoldOutcome(Hold Hold, bool Replayed);
 /// <summary>The booking a confirm request produced, and whether it was an idempotent replay.</summary>
 public sealed record BookingOutcome(Booking Booking, bool Replayed);
 
+/// <summary>A booking's cancellation, and whether an earlier request had already made it.</summary>
+public sealed record CancellationOutcome(Booking Booking, BookingCancellation Cancellation, bool Replayed);
+
+/// <summary>A checked-in booking, when it was checked in, and whether an earlier request had already done it.</summary>
+public sealed record CheckInOutcome(Booking Booking, DateTimeOffset CheckedInAtUtc, bool Replayed);
+
 /// <summary>
 /// The only code that claims seats. Both writes follow the protocol in
 /// <c>docs/booking/holds-and-confirmation.md</c>:
@@ -134,6 +140,7 @@ public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock
                     var now = clock.GetUtcNow();
                     var booking = Booking.Confirm(Guid.CreateVersion7(), hold, quote, Booking.NewConfirmationCode(), key, now);
                     db.Bookings.Add(booking);
+                    db.BookingStatusChanges.Add(BookingStatusChange.ForConfirmation(booking));
                     db.OutboxEvents.Add(OutboxEvent.Create(
                         Guid.CreateVersion7(),
                         OutboxEvent.BookingConfirmed,
@@ -173,6 +180,199 @@ public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock
         {
             throw new DomainException("hold_already_confirmed", "This hold has already been confirmed.");
         }
+    }
+
+    /// <summary>
+    /// Cancels one of the guest's bookings under <paramref name="policy"/> in one
+    /// transaction (lock order: slot, then booking): the cancellation record, the
+    /// status changes, the refund owed and <c>booking.cancelled</c> in the outbox.
+    /// The seats are back on sale when it commits. Cancelling an already
+    /// cancelled booking returns the first cancellation. When
+    /// <paramref name="expectedRefundMinor"/> is given and the refund has changed
+    /// since the guest saw it, nothing is written (<c>cancellation_terms_changed</c>).
+    /// </summary>
+    public async Task<CancellationOutcome> CancelAsync(
+        Guid guestId,
+        Guid bookingId,
+        long? expectedRefundMinor,
+        CancellationPolicy policy,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        var seen = await db.Bookings.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == bookingId && item.GuestId == guestId, cancellationToken)
+            ?? throw new DomainException("booking_not_found", "No booking with that id.");
+        if (await FindCancellationReplayAsync(seen.Id, cancellationToken) is { } earlier)
+        {
+            return earlier;
+        }
+
+        try
+        {
+            return await InTransactionAsync(
+                async () =>
+                {
+                    var slot = await LockSlotByIdAsync(seen.SlotId, cancellationToken);
+                    var booking = await LockBookingAsync(bookingId, cancellationToken);
+                    if (await FindCancellationReplayAsync(booking.Id, cancellationToken) is { } raced)
+                    {
+                        return raced;
+                    }
+
+                    var now = clock.GetUtcNow();
+                    if (expectedRefundMinor is { } expected && booking.Status == BookingStatus.Confirmed)
+                    {
+                        var terms = policy.Evaluate(booking.TotalMinor, slot.StartUtc, now);
+                        if (terms.RefundMinor != expected)
+                        {
+                            throw new DomainException(
+                                "cancellation_terms_changed",
+                                "The refund for cancelling this booking has changed since you last looked. Check the new amount before cancelling.");
+                        }
+                    }
+
+                    var result = booking.Cancel(Guid.CreateVersion7(), guestId, slot.StartUtc, policy, now);
+                    var cancellation = result.Cancellation;
+                    db.BookingCancellations.Add(cancellation);
+                    db.BookingStatusChanges.AddRange(result.Changes);
+                    if (result.Refund is { } refund)
+                    {
+                        db.RefundLedgerEntries.Add(refund);
+                    }
+
+                    db.OutboxEvents.Add(OutboxEvent.Create(
+                        Guid.CreateVersion7(),
+                        OutboxEvent.BookingCancelled,
+                        "booking",
+                        booking.Id,
+                        JsonSerializer.Serialize(
+                            new
+                            {
+                                bookingId = booking.Id,
+                                cancellationId = cancellation.Id,
+                                confirmationCode = booking.ConfirmationCode,
+                                guestId = booking.GuestId,
+                                slotId = booking.SlotId,
+                                slotStartUtc = slot.StartUtc,
+                                quantity = booking.Quantity,
+                                status = BookingLifecycle.WireName(booking.Status),
+                                policyVersion = cancellation.PolicyVersion,
+                                windowCode = cancellation.WindowCode,
+                                currency = cancellation.Currency,
+                                totalMinor = cancellation.TotalMinor,
+                                refundMinor = cancellation.RefundMinor,
+                                feeMinor = cancellation.FeeMinor,
+                            },
+                            PayloadJson),
+                        cancellation.CancelledAtUtc));
+                    slot.RecordChange();
+                    await db.SaveChangesAsync(cancellationToken);
+                    return new CancellationOutcome(booking, cancellation, Replayed: false);
+                },
+                cancellationToken);
+        }
+        catch (DbUpdateException error) when (IsUniqueViolation(error, "ux_booking_cancellations_booking_id"))
+        {
+            db.ChangeTracker.Clear();
+            return await FindCancellationReplayAsync(bookingId, cancellationToken)
+                ?? throw new InvalidOperationException("Cancellation conflicted but none was found.", error);
+        }
+    }
+
+    /// <summary>
+    /// Checks in a booking at one of <paramref name="hostId"/>'s venues. Another
+    /// host's booking is <c>booking_not_found</c>. The booking row is locked, so
+    /// two front-desk devices checking in the same guests write one audit row
+    /// and one <c>booking.checked_in</c> event; the second gets the first check-in
+    /// back. Check-in does not change capacity, so the slot row is not locked.
+    /// </summary>
+    public async Task<CheckInOutcome> CheckInAsync(Guid hostId, Guid bookingId, CancellationToken cancellationToken)
+    {
+        var seen = await (
+                from booking in db.Bookings.AsNoTracking()
+                join slot in db.InventorySlots on booking.SlotId equals slot.Id
+                join room in db.Rooms on slot.RoomId equals room.Id
+                join venue in db.Venues on room.VenueId equals venue.Id
+                where booking.Id == bookingId && venue.HostId == hostId
+                select new { booking.Id, slot.StartUtc, slot.EndUtc })
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw new DomainException("booking_not_found", "No booking with that id.");
+        if (await FindCheckInReplayAsync(seen.Id, cancellationToken) is { } earlier)
+        {
+            return earlier;
+        }
+
+        try
+        {
+            return await InTransactionAsync(
+                async () =>
+                {
+                    var booking = await LockBookingAsync(bookingId, cancellationToken);
+                    if (booking.Status != BookingStatus.Confirmed
+                        && await FindCheckInReplayAsync(booking.Id, cancellationToken) is { } raced)
+                    {
+                        return raced;
+                    }
+
+                    var change = booking.CheckIn(hostId, seen.StartUtc, seen.EndUtc, clock.GetUtcNow());
+                    db.BookingStatusChanges.Add(change);
+                    db.OutboxEvents.Add(OutboxEvent.Create(
+                        Guid.CreateVersion7(),
+                        OutboxEvent.BookingCheckedIn,
+                        "booking",
+                        booking.Id,
+                        JsonSerializer.Serialize(
+                            new
+                            {
+                                bookingId = booking.Id,
+                                slotId = booking.SlotId,
+                                slotStartUtc = seen.StartUtc,
+                                quantity = booking.Quantity,
+                                checkedInBy = hostId,
+                                version = booking.Version,
+                            },
+                            PayloadJson),
+                        change.OccurredAtUtc));
+                    await db.SaveChangesAsync(cancellationToken);
+                    return new CheckInOutcome(booking, change.OccurredAtUtc, Replayed: false);
+                },
+                cancellationToken);
+        }
+        catch (DbUpdateException error) when (IsUniqueViolation(error, "ux_booking_status_changes_booking_id_version"))
+        {
+            db.ChangeTracker.Clear();
+            return await FindCheckInReplayAsync(bookingId, cancellationToken)
+                ?? throw new InvalidOperationException("Check-in conflicted but none was found.", error);
+        }
+    }
+
+    /// <summary>The earlier check-in of a booking, if it has one (later statuses such as completed keep it).</summary>
+    private async Task<CheckInOutcome?> FindCheckInReplayAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        var checkedInAt = await db.BookingStatusChanges.AsNoTracking()
+            .Where(item => item.BookingId == bookingId && item.ToStatus == BookingStatus.CheckedIn)
+            .Select(item => (DateTimeOffset?)item.OccurredAtUtc)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (checkedInAt is null)
+        {
+            return null;
+        }
+
+        var booking = await db.Bookings.AsNoTracking().SingleAsync(item => item.Id == bookingId, cancellationToken);
+        return new CheckInOutcome(booking, checkedInAt.Value, Replayed: true);
+    }
+
+    private async Task<CancellationOutcome?> FindCancellationReplayAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        var existing = await db.BookingCancellations.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.BookingId == bookingId, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        var booking = await db.Bookings.AsNoTracking().SingleAsync(item => item.Id == bookingId, cancellationToken);
+        return new CancellationOutcome(booking, existing, Replayed: true);
     }
 
     private async Task<HoldOutcome?> FindHoldReplayAsync(Guid guestId, string key, Guid quoteId, CancellationToken cancellationToken)
@@ -292,6 +492,19 @@ public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock
 
         var locked = await db.Holds
             .FromSql($"SELECT * FROM holds WHERE id = {holdId} FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        return locked.Single();
+    }
+
+    private async Task<Booking> LockBookingAsync(Guid bookingId, CancellationToken cancellationToken)
+    {
+        if (!db.Database.IsRelational())
+        {
+            return await db.Bookings.SingleAsync(booking => booking.Id == bookingId, cancellationToken);
+        }
+
+        var locked = await db.Bookings
+            .FromSql($"SELECT * FROM bookings WHERE id = {bookingId} FOR UPDATE")
             .ToListAsync(cancellationToken);
         return locked.Single();
     }

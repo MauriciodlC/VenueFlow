@@ -96,8 +96,11 @@ public sealed class Booking
         };
     }
 
-    /// <summary>Moves the booking along its lifecycle; any other move fails with <c>booking_transition_invalid</c>.</summary>
-    public void MoveTo(BookingStatus next, DateTimeOffset now)
+    /// <summary>
+    /// Moves the booking along its lifecycle and returns the audit row for the
+    /// move; any other move fails with <c>booking_transition_invalid</c>.
+    /// </summary>
+    public BookingStatusChange MoveTo(BookingStatus next, DateTimeOffset now, Guid? actorId = null, string reason = BookingStatusChange.SystemChange)
     {
         if (!BookingLifecycle.CanMove(Status, next))
         {
@@ -106,9 +109,92 @@ public sealed class Booking
                 $"A {BookingLifecycle.WireName(Status)} booking cannot become {BookingLifecycle.WireName(next)}.");
         }
 
+        var from = Status;
         Status = next;
         UpdatedAtUtc = now.ToUniversalTime();
         Version++;
+        return BookingStatusChange.Create(Id, Version, from, next, actorId, reason, UpdatedAtUtc);
+    }
+
+    /// <summary>
+    /// Cancels a confirmed booking under <paramref name="policy"/>. The seats go
+    /// back on sale (a cancelled booking no longer holds capacity). When the
+    /// policy refunds anything the booking moves on to <c>refund_pending</c> and
+    /// a <see cref="RefundLedgerEntryKind.RefundDue"/> entry is written.
+    /// </summary>
+    public CancellationResult Cancel(Guid cancellationId, Guid actorId, DateTimeOffset slotStartUtc, CancellationPolicy policy, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        switch (Status)
+        {
+            case BookingStatus.Confirmed:
+                break;
+            case BookingStatus.Cancelled or BookingStatus.RefundPending or BookingStatus.Refunded:
+                throw new DomainException("booking_already_cancelled", "This booking has already been cancelled.");
+            default:
+                throw new DomainException(
+                    "booking_not_cancellable",
+                    $"A {BookingLifecycle.WireName(Status)} booking can no longer be cancelled.");
+        }
+
+        var terms = policy.Evaluate(TotalMinor, slotStartUtc, now);
+        var at = TrimToMicroseconds(now);
+        var changes = new List<BookingStatusChange> { MoveTo(BookingStatus.Cancelled, at, actorId, BookingStatusChange.GuestCancelled) };
+        var cancellation = BookingCancellation.Record(cancellationId, this, terms, actorId, at);
+        RefundLedgerEntry? refund = null;
+        if (terms.RefundMinor > 0)
+        {
+            changes.Add(MoveTo(BookingStatus.RefundPending, at, actorId, BookingStatusChange.RefundRequested));
+            refund = RefundLedgerEntry.Due(Guid.CreateVersion7(), cancellation);
+        }
+
+        return new CancellationResult(cancellation, refund, changes);
+    }
+
+    /// <summary>How long before the slot starts a host can check guests in.</summary>
+    public static readonly TimeSpan CheckInOpensBefore = TimeSpan.FromMinutes(30);
+
+    /// <summary>The first instant a booking for a slot starting at <paramref name="slotStartUtc"/> can be checked in.</summary>
+    public static DateTimeOffset CheckInOpensAt(DateTimeOffset slotStartUtc) => slotStartUtc - CheckInOpensBefore;
+
+    /// <summary>
+    /// Marks the guests as arrived. Only a confirmed booking can be checked in,
+    /// from <see cref="CheckInOpensBefore"/> before the slot starts until it ends
+    /// (the end is exclusive). A booking that is already checked in fails with
+    /// <c>booking_already_checked_in</c> so callers can answer with the first check-in.
+    /// </summary>
+    public BookingStatusChange CheckIn(Guid hostId, DateTimeOffset slotStartUtc, DateTimeOffset slotEndUtc, DateTimeOffset now)
+    {
+        if (hostId == Guid.Empty)
+        {
+            throw new DomainException("booking_actor_required", "A check-in needs the host who made it.");
+        }
+
+        switch (Status)
+        {
+            case BookingStatus.Confirmed:
+                break;
+            case BookingStatus.CheckedIn:
+                throw new DomainException("booking_already_checked_in", "These guests are already checked in.");
+            default:
+                throw new DomainException(
+                    "booking_not_checkable",
+                    $"A {BookingLifecycle.WireName(Status)} booking cannot be checked in.");
+        }
+
+        if (now < CheckInOpensAt(slotStartUtc))
+        {
+            throw new DomainException(
+                "check_in_not_open",
+                $"Check-in opens {CheckInOpensBefore.TotalMinutes:0} minutes before the booking starts.");
+        }
+
+        if (now >= slotEndUtc)
+        {
+            throw new DomainException("check_in_closed", "This booking has already ended, so it can no longer be checked in.");
+        }
+
+        return MoveTo(BookingStatus.CheckedIn, TrimToMicroseconds(now), hostId, BookingStatusChange.HostCheckedIn);
     }
 
     public bool HoldsCapacity => BookingLifecycle.HoldsCapacity.Contains(Status);
@@ -142,4 +228,16 @@ public sealed class Booking
 
         return true;
     }
+
+    private static DateTimeOffset TrimToMicroseconds(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerMicrosecond));
+    }
 }
+
+/// <summary>What a cancellation wrote: the record, the refund owed (if any) and the audit rows.</summary>
+public sealed record CancellationResult(
+    BookingCancellation Cancellation,
+    RefundLedgerEntry? Refund,
+    IReadOnlyList<BookingStatusChange> Changes);

@@ -174,6 +174,146 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.BookingCancellation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at_utc");
+
+                    b.Property<Guid>("CancelledById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancelled_by_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<long>("FeeMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fee_minor");
+
+                    b.Property<int>("NoticeMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("notice_minutes");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("policy_version");
+
+                    b.Property<int>("RefundBasisPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("refund_basis_points");
+
+                    b.Property<long>("RefundMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("refund_minor");
+
+                    b.Property<long>("TotalMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_minor");
+
+                    b.Property<string>("WindowCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("window_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_booking_cancellations");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_booking_cancellations_booking_id");
+
+                    b.HasIndex("CancelledById")
+                        .HasDatabaseName("ix_booking_cancellations_cancelled_by_id");
+
+                    b.ToTable("booking_cancellations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_booking_cancellations_amounts", "refund_minor >= 0 AND fee_minor >= 0 AND refund_minor + fee_minor = total_minor");
+
+                            t.HasCheckConstraint("ck_booking_cancellations_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_booking_cancellations_notice", "notice_minutes >= 0");
+
+                            t.HasCheckConstraint("ck_booking_cancellations_refund_basis_points", "refund_basis_points BETWEEN 0 AND 10000");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.BookingStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("from_status");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("to_status");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_booking_status_changes");
+
+                    b.HasIndex("ActorId")
+                        .HasDatabaseName("ix_booking_status_changes_actor_id");
+
+                    b.HasIndex("BookingId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_booking_status_changes_booking_id_version");
+
+                    b.ToTable("booking_status_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_booking_status_changes_from_status", "from_status IS NULL OR from_status IN ('Confirmed', 'CheckedIn', 'Completed', 'Cancelled', 'NoShow', 'RefundPending', 'Refunded')");
+
+                            t.HasCheckConstraint("ck_booking_status_changes_reason", "char_length(reason) BETWEEN 1 AND 32");
+
+                            t.HasCheckConstraint("ck_booking_status_changes_to_status", "to_status IN ('Confirmed', 'CheckedIn', 'Completed', 'Cancelled', 'NoShow', 'RefundPending', 'Refunded')");
+
+                            t.HasCheckConstraint("ck_booking_status_changes_version", "version >= 1 AND (from_status IS NULL) = (version = 1)");
+                        });
+                });
+
             modelBuilder.Entity("VenueFlow.Domain.Bookings.Hold", b =>
                 {
                     b.Property<Guid>("Id")
@@ -244,6 +384,61 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_holds_quantity", "quantity BETWEEN 1 AND 1000");
 
                             t.HasCheckConstraint("ck_holds_status", "status IN ('Active', 'Confirmed', 'Expired')");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.RefundLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_minor");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid>("CancellationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cancellation_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .HasColumnName("currency")
+                        .IsFixedLength();
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_refund_ledger_entries");
+
+                    b.HasIndex("CancellationId")
+                        .HasDatabaseName("ix_refund_ledger_entries_cancellation_id");
+
+                    b.HasIndex("BookingId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_refund_ledger_entries_booking_id_kind");
+
+                    b.ToTable("refund_ledger_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_refund_ledger_entries_amount", "amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_refund_ledger_entries_currency", "currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_refund_ledger_entries_kind", "kind IN ('RefundDue', 'RefundSettled')");
                         });
                 });
 
@@ -849,6 +1044,39 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_bookings_inventory_slots_slot_id");
                 });
 
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.BookingCancellation", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Bookings.Booking", null)
+                        .WithOne()
+                        .HasForeignKey("VenueFlow.Domain.Bookings.BookingCancellation", "BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_booking_cancellations_bookings_booking_id");
+
+                    b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_booking_cancellations_users_cancelled_by_id");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.BookingStatusChange", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_booking_status_changes_users_actor_id");
+
+                    b.HasOne("VenueFlow.Domain.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_booking_status_changes_bookings_booking_id");
+                });
+
             modelBuilder.Entity("VenueFlow.Domain.Bookings.Hold", b =>
                 {
                     b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
@@ -871,6 +1099,23 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_holds_inventory_slots_slot_id");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Bookings.RefundLedgerEntry", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_refund_ledger_entries_bookings_booking_id");
+
+                    b.HasOne("VenueFlow.Domain.Bookings.BookingCancellation", null)
+                        .WithMany()
+                        .HasForeignKey("CancellationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_refund_ledger_entries_booking_cancellations_cancellation_id");
                 });
 
             modelBuilder.Entity("VenueFlow.Domain.Inventory.InventorySlot", b =>
