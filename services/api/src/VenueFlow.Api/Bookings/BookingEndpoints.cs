@@ -54,6 +54,32 @@ internal static class BookingEndpoints
             .WithSummary("One of the signed-in guest's bookings")
             .Produces<BookingResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        bookings.MapGet("/{bookingId:guid}/cancellation-preview", PreviewCancellationAsync)
+            .WithName("PreviewBookingCancellation")
+            .WithSummary("The refund and fee cancelling now would give, with the policy's windows")
+            .Produces<CancellationPreviewResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        bookings.MapPost("/{bookingId:guid}/cancel", CancelAsync)
+            .WithName("CancelBooking")
+            .WithSummary("Cancel a confirmed booking under the cancellation policy; repeating it returns the first cancellation")
+            .Produces<CancellationResponse>(StatusCodes.Status201Created)
+            .Produces<CancellationResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        bookings.MapGet("/{bookingId:guid}/cancellation", GetCancellationAsync)
+            .WithName("GetBookingCancellation")
+            .WithSummary("The stored cancellation of one of the guest's bookings")
+            .Produces<CancellationResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        bookings.MapGet("/{bookingId:guid}/history", GetHistoryAsync)
+            .WithName("GetBookingHistory")
+            .WithSummary("The booking's audited status changes, oldest first")
+            .Produces<IReadOnlyList<BookingStatusChangeResponse>>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> CreateHoldAsync(
@@ -137,6 +163,129 @@ internal static class BookingEndpoints
         return booking is null
             ? ApiProblems.NotFound("booking")
             : Results.Ok(BookingWire.ToResponse(booking, await QuoteAsync(db, booking.QuoteId, cancellationToken)));
+    }
+
+    private static async Task<IResult> PreviewCancellationAsync(
+        Guid bookingId,
+        HttpContext http,
+        VenueFlowDbContext db,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var guestId = http.User.UserId();
+        var found = await (
+                from item in db.Bookings.AsNoTracking()
+                join slot in db.InventorySlots on item.SlotId equals slot.Id
+                where item.Id == bookingId && item.GuestId == guestId
+                select new { Booking = item, slot.StartUtc })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (found is null)
+        {
+            return ApiProblems.NotFound("booking");
+        }
+
+        var policy = CancellationPolicy.Standard;
+        var now = clock.GetUtcNow();
+        var booking = found.Booking;
+        CancellationTermsResponse? terms = null;
+        string? refusal = booking.Status switch
+        {
+            BookingStatus.Confirmed => null,
+            BookingStatus.Cancelled or BookingStatus.RefundPending or BookingStatus.Refunded => "booking_already_cancelled",
+            _ => "booking_not_cancellable",
+        };
+        if (refusal is null)
+        {
+            try
+            {
+                terms = BookingWire.ToResponse(policy.Evaluate(booking.TotalMinor, found.StartUtc, now), booking.Currency);
+            }
+            catch (DomainException error)
+            {
+                refusal = error.Code;
+            }
+        }
+
+        return Results.Ok(new CancellationPreviewResponse(
+            booking.Id,
+            BookingLifecycle.WireName(booking.Status),
+            found.StartUtc,
+            now,
+            refusal is null,
+            refusal,
+            terms,
+            BookingWire.Windows(policy, found.StartUtc)));
+    }
+
+    private static async Task<IResult> CancelAsync(
+        Guid bookingId,
+        CancelBookingRequest? request,
+        HttpContext http,
+        BookingCoordinator coordinator,
+        CancellationToken cancellationToken)
+    {
+        if (http.User.UserId() is not { } guestId)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (request?.ExpectedRefundMinor is < 0)
+        {
+            return ApiProblems.Problem(StatusCodes.Status422UnprocessableEntity, "expected_refund_invalid", "expectedRefundMinor cannot be negative.");
+        }
+
+        CancellationOutcome outcome;
+        try
+        {
+            outcome = await coordinator.CancelAsync(guestId, bookingId, request?.ExpectedRefundMinor, CancellationPolicy.Standard, cancellationToken);
+        }
+        catch (DomainException error)
+        {
+            return ApiProblems.FromDomain(error);
+        }
+
+        var response = BookingWire.ToResponse(outcome.Cancellation, outcome.Booking);
+        if (outcome.Replayed)
+        {
+            http.Response.Headers[ReplayedHeader] = "true";
+            return Results.Ok(response);
+        }
+
+        return Results.Created($"/api/bookings/{bookingId}/cancellation", response);
+    }
+
+    private static async Task<IResult> GetCancellationAsync(Guid bookingId, HttpContext http, VenueFlowDbContext db, CancellationToken cancellationToken)
+    {
+        var guestId = http.User.UserId();
+        var booking = await db.Bookings.AsNoTracking().SingleOrDefaultAsync(item => item.Id == bookingId && item.GuestId == guestId, cancellationToken);
+        if (booking is null)
+        {
+            return ApiProblems.NotFound("booking");
+        }
+
+        var cancellation = await db.BookingCancellations.AsNoTracking().SingleOrDefaultAsync(item => item.BookingId == bookingId, cancellationToken);
+        return cancellation is null
+            ? ApiProblems.NotFound("cancellation")
+            : Results.Ok(BookingWire.ToResponse(cancellation, booking));
+    }
+
+    private static async Task<IResult> GetHistoryAsync(Guid bookingId, HttpContext http, VenueFlowDbContext db, CancellationToken cancellationToken)
+    {
+        if (http.User.UserId() is not { } guestId)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!await db.Bookings.AnyAsync(item => item.Id == bookingId && item.GuestId == guestId, cancellationToken))
+        {
+            return ApiProblems.NotFound("booking");
+        }
+
+        var changes = await db.BookingStatusChanges.AsNoTracking()
+            .Where(item => item.BookingId == bookingId)
+            .OrderBy(item => item.Version)
+            .ToListAsync(cancellationToken);
+        return Results.Ok(changes.Select(change => BookingWire.ToResponse(change, guestId)).ToList());
     }
 
     private static string IdempotencyKey(HttpContext http) =>

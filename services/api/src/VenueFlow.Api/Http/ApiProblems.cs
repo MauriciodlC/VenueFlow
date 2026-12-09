@@ -19,6 +19,10 @@ internal static class ApiProblems
         "hold_expired",
         "hold_already_confirmed",
         "idempotency_key_reused",
+        "booking_already_started",
+        "booking_already_cancelled",
+        "booking_not_cancellable",
+        "cancellation_terms_changed",
     };
 
     // Problems with the request's headers rather than its body.

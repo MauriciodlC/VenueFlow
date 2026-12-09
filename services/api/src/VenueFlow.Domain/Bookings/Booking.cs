@@ -96,8 +96,11 @@ public sealed class Booking
         };
     }
 
-    /// <summary>Moves the booking along its lifecycle; any other move fails with <c>booking_transition_invalid</c>.</summary>
-    public void MoveTo(BookingStatus next, DateTimeOffset now)
+    /// <summary>
+    /// Moves the booking along its lifecycle and returns the audit row for the
+    /// move; any other move fails with <c>booking_transition_invalid</c>.
+    /// </summary>
+    public BookingStatusChange MoveTo(BookingStatus next, DateTimeOffset now, Guid? actorId = null, string reason = BookingStatusChange.SystemChange)
     {
         if (!BookingLifecycle.CanMove(Status, next))
         {
@@ -106,9 +109,46 @@ public sealed class Booking
                 $"A {BookingLifecycle.WireName(Status)} booking cannot become {BookingLifecycle.WireName(next)}.");
         }
 
+        var from = Status;
         Status = next;
         UpdatedAtUtc = now.ToUniversalTime();
         Version++;
+        return BookingStatusChange.Create(Id, Version, from, next, actorId, reason, UpdatedAtUtc);
+    }
+
+    /// <summary>
+    /// Cancels a confirmed booking under <paramref name="policy"/>. The seats go
+    /// back on sale (a cancelled booking no longer holds capacity). When the
+    /// policy refunds anything the booking moves on to <c>refund_pending</c> and
+    /// a <see cref="RefundLedgerEntryKind.RefundDue"/> entry is written.
+    /// </summary>
+    public CancellationResult Cancel(Guid cancellationId, Guid actorId, DateTimeOffset slotStartUtc, CancellationPolicy policy, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        switch (Status)
+        {
+            case BookingStatus.Confirmed:
+                break;
+            case BookingStatus.Cancelled or BookingStatus.RefundPending or BookingStatus.Refunded:
+                throw new DomainException("booking_already_cancelled", "This booking has already been cancelled.");
+            default:
+                throw new DomainException(
+                    "booking_not_cancellable",
+                    $"A {BookingLifecycle.WireName(Status)} booking can no longer be cancelled.");
+        }
+
+        var terms = policy.Evaluate(TotalMinor, slotStartUtc, now);
+        var at = TrimToMicroseconds(now);
+        var changes = new List<BookingStatusChange> { MoveTo(BookingStatus.Cancelled, at, actorId, BookingStatusChange.GuestCancelled) };
+        var cancellation = BookingCancellation.Record(cancellationId, this, terms, actorId, at);
+        RefundLedgerEntry? refund = null;
+        if (terms.RefundMinor > 0)
+        {
+            changes.Add(MoveTo(BookingStatus.RefundPending, at, actorId, BookingStatusChange.RefundRequested));
+            refund = RefundLedgerEntry.Due(Guid.CreateVersion7(), cancellation);
+        }
+
+        return new CancellationResult(cancellation, refund, changes);
     }
 
     public bool HoldsCapacity => BookingLifecycle.HoldsCapacity.Contains(Status);
@@ -142,4 +182,16 @@ public sealed class Booking
 
         return true;
     }
+
+    private static DateTimeOffset TrimToMicroseconds(DateTimeOffset value)
+    {
+        var utc = value.ToUniversalTime();
+        return utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerMicrosecond));
+    }
 }
+
+/// <summary>What a cancellation wrote: the record, the refund owed (if any) and the audit rows.</summary>
+public sealed record CancellationResult(
+    BookingCancellation Cancellation,
+    RefundLedgerEntry? Refund,
+    IReadOnlyList<BookingStatusChange> Changes);

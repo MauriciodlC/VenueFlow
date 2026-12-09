@@ -30,6 +30,12 @@ public sealed class VenueFlowDbContext(DbContextOptions<VenueFlowDbContext> opti
 
     public DbSet<Booking> Bookings => Set<Booking>();
 
+    public DbSet<BookingCancellation> BookingCancellations => Set<BookingCancellation>();
+
+    public DbSet<RefundLedgerEntry> RefundLedgerEntries => Set<RefundLedgerEntry>();
+
+    public DbSet<BookingStatusChange> BookingStatusChanges => Set<BookingStatusChange>();
+
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
