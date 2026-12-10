@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace VenueFlow.Domain;
 
 internal static class Text
@@ -34,5 +37,21 @@ internal static class Text
         }
 
         return trimmed;
+    }
+
+    /// <summary>Trimmed, lower-case and without accents ("  Bogotá " → "bogota"), for loose equality only.</summary>
+    public static string FoldForComparison(string value)
+    {
+        var decomposed = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 }

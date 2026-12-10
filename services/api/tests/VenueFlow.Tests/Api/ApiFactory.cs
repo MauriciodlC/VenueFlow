@@ -14,5 +14,6 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Postgres", "Host=127.0.0.1;Port=1;Database=venueflow_test;Username=test;Password=test");
         builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,abortConnect=false,connectTimeout=200");
+        builder.UseSetting("Operations:IntervalSeconds", "0"); // tests run passes themselves
     }
 }

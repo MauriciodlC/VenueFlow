@@ -78,7 +78,7 @@ flowchart LR
 | Week 2 | **Host listings & schedules** — Add host accounts, venue drafts and publication workflow, add opening rules, schedule exceptions and DST-safe slots, add Vue host calendar with closures and capacity | ✅ Done |
 | Week 3 | **Pricing, holds & booking** — Add price rules, service fees and quote snapshots, add transactional holds and idempotent confirmation, add Vue booking review with hold countdown | ✅ Done |
 | Week 4 | **Cancellations & host operations** — Add cancellation windows and simulated refunds, add host dashboard for upcoming bookings and check-ins | ✅ Done |
-| Week 5 | **AI search & staging** — Parse search intent into validated, editable filters, add hold-expiry cleanup and outbox relay, deploy staging with HTTPS and secrets | Planned |
+| Week 5 | **AI search & staging** — Parse search intent into validated, editable filters, add hold-expiry cleanup and outbox relay, deploy staging with HTTPS and secrets | ✅ Done |
 | Week 6 | **Policy Q&A & waitlists** — Add versioned venue policy chunks and embeddings, add waitlist entries and expiring offers, add Vue waitlist opt-in and offer screens | Planned |
 | Week 7 | **Security, load testing & release** — Audit role policies and resource checks, run concurrent booking and input security scans, add release acceptance checklist and changelog, ship demo with synthetic slots and monitoring | Planned |
 
@@ -101,3 +101,4 @@ Details, demo data and tests: [docs/setup/getting-started.md](docs/setup/getting
 - [Personas](docs/domain/personas.md)
 - [Capacity invariants](docs/domain/capacity-invariants.md)
 - [ADR 0001: Vue + .NET modular monolith](docs/adr/0001-vue-dotnet-modular-monolith.md)
+- [Staging: rollout, smoke test, rollback and data reset](docs/ops/staging.md)

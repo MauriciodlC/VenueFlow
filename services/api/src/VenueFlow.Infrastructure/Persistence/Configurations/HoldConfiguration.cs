@@ -63,5 +63,10 @@ internal sealed class HoldConfiguration : IEntityTypeConfiguration<Hold>
         builder.HasIndex(hold => new { hold.SlotId, hold.Status, hold.ExpiresAtUtc })
             .HasDatabaseName("ix_holds_slot_id_status_expires_at_utc");
         builder.HasIndex(hold => hold.QuoteId).HasDatabaseName("ix_holds_quote_id");
+
+        // The expiry sweep claims active holds whose time ran out, earliest first.
+        builder.HasIndex(hold => hold.ExpiresAtUtc)
+            .HasFilter("status = 'Active'")
+            .HasDatabaseName("ix_holds_active_expires_at_utc");
     }
 }

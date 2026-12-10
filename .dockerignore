@@ -1,0 +1,12 @@
+.git
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/TestResults
+apps/web/test-results
+apps/web/playwright-report
+infra
+docs
+**/.env
+**/.env.*

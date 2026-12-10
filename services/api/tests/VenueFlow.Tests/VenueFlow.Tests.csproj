@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\VenueFlow.Api\VenueFlow.Api.csproj" />
     <ProjectReference Include="..\..\src\VenueFlow.Domain\VenueFlow.Domain.csproj" />
     <ProjectReference Include="..\..\src\VenueFlow.Infrastructure\VenueFlow.Infrastructure.csproj" />

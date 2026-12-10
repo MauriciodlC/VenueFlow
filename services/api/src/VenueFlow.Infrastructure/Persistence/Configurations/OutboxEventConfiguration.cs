@@ -12,6 +12,9 @@ internal sealed class OutboxEventConfiguration : IEntityTypeConfiguration<Outbox
         {
             table.HasCheckConstraint("ck_outbox_events_attempts", "attempts >= 0");
             table.HasCheckConstraint("ck_outbox_events_dispatched", "dispatched_at_utc IS NULL OR dispatched_at_utc >= occurred_at_utc");
+            table.HasCheckConstraint("ck_outbox_events_failed", "failed_at_utc IS NULL OR (failed_at_utc >= occurred_at_utc AND last_error_code IS NOT NULL)");
+            table.HasCheckConstraint("ck_outbox_events_settled_once", "dispatched_at_utc IS NULL OR failed_at_utc IS NULL");
+            table.HasCheckConstraint("ck_outbox_events_next_attempt", "next_attempt_at_utc >= occurred_at_utc");
         });
 
         builder.HasKey(item => item.Id).HasName("pk_outbox_events");
@@ -23,15 +26,19 @@ internal sealed class OutboxEventConfiguration : IEntityTypeConfiguration<Outbox
         builder.Property(item => item.OccurredAtUtc).HasColumnName("occurred_at_utc");
         builder.Property(item => item.DispatchedAtUtc).HasColumnName("dispatched_at_utc");
         builder.Property(item => item.Attempts).HasColumnName("attempts");
+        builder.Property(item => item.NextAttemptAtUtc).HasColumnName("next_attempt_at_utc");
+        builder.Property(item => item.LastErrorCode).HasColumnName("last_error_code").HasMaxLength(OutboxEvent.ErrorCodeMaxLength);
+        builder.Property(item => item.FailedAtUtc).HasColumnName("failed_at_utc");
+        builder.Ignore(item => item.IsPending);
 
         // Exactly one event of a type per aggregate (one booking.confirmed per booking).
         builder.HasIndex(item => new { item.Type, item.AggregateId })
             .IsUnique()
             .HasDatabaseName("ux_outbox_events_type_aggregate_id");
 
-        // The dispatcher reads the oldest undispatched events first.
-        builder.HasIndex(item => item.OccurredAtUtc)
-            .HasFilter("dispatched_at_utc IS NULL")
+        // The relay claims the events that are due, earliest first.
+        builder.HasIndex(item => item.NextAttemptAtUtc)
+            .HasFilter("dispatched_at_utc IS NULL AND failed_at_utc IS NULL")
             .HasDatabaseName("ix_outbox_events_pending");
     }
 }

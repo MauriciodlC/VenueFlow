@@ -130,11 +130,30 @@ The demo takes no payment. When a payment provider is added, the order stays the
 
 ## Outbox
 
-`booking.confirmed` carries `bookingId`, `confirmationCode`, `guestId`, `holdId`, `quoteId`, `venueId`, `roomId`, `slotStartUtc`, `slotEndUtc`, `quantity`, `currency` and `totalMinor`. It has no email address, name or free text. Rows start with `dispatched_at_utc = NULL`, and the partial index `ix_outbox_events_pending` serves a dispatcher reading the oldest undispatched rows. The unique `(type, aggregate_id)` index means a booking can never have two confirmation events. Consumers should still de-duplicate on the event `id`.
+`booking.confirmed` carries `bookingId`, `confirmationCode`, `guestId`, `holdId`, `quoteId`, `venueId`, `roomId`, `slotStartUtc`, `slotEndUtc`, `quantity`, `currency` and `totalMinor`. It has no email address, name or free text. The unique `(type, aggregate_id)` index means a booking can never have two confirmation events. Consumers should still de-duplicate on the event `id`, because delivery is at least once (below).
+
+## Background work: hold sweep and outbox relay
+
+`OperationsWorker` runs one pass every `Operations:IntervalSeconds` (default 5; `0` turns the timer off) inside the API process. `dotnet run -- ops-once` runs a single pass against the configured database and exits (exit code 1 if an event was parked in that pass). A failing pass (database down) is logged with its exception type and retried on the next tick; it never stops the API.
+
+**Hold sweep.** Each batch (`Operations:HoldBatchSize`, default 200) claims `Active` holds with `expires_at_utc <= now`, earliest first, through the partial index `ix_holds_active_expires_at_utc`, with `SELECT … FOR UPDATE SKIP LOCKED`, marks them `Expired` and commits. It locks hold rows only, never a slot, so it cannot deadlock with confirm (which locks slot → hold): a confirm that holds the hold lock is skipped, and a confirm that comes after the sweep sees `hold_expired`, as it would without the sweep. The sweep changes no availability: a hold stops counting at its expiry instant whatever its stored status (step 7 still tidies a slot's holds lazily).
+
+**Outbox relay.** Each batch (`Operations:OutboxBatchSize`, default 50) claims due events — not dispatched, not failed, `next_attempt_at_utc <= now`, earliest first via `ix_outbox_events_pending` — with `FOR UPDATE SKIP LOCKED`, hands each to the publisher with a timeout (`Operations:PublishTimeoutSeconds`, default 10) and commits the outcomes together:
+
+| Outcome | Stored |
+|---|---|
+| Published | `dispatched_at_utc`, `attempts + 1`, `last_error_code` cleared |
+| Failed, attempts left | `attempts + 1`, `last_error_code` (`publish_timeout`, `publish_failed` or the publisher's own code), `next_attempt_at_utc = now + delay` |
+| Failed on the last attempt | `failed_at_utc` (parked; never picked up again) |
+
+The delay doubles from `Operations:OutboxBaseDelaySeconds` (5) up to `Operations:OutboxMaxDelaySeconds` (600): 5, 10, 20, 40, 80, 160, 320 s, so with the default `Operations:OutboxMaxAttempts` (8) an event is parked about 10.5 minutes after its first failure. Only the code is stored and only the exception type is logged; payloads, messages and addresses never reach a log line. Check constraints keep the columns consistent (`dispatched_at_utc` and `failed_at_utc` never both set, a parked event has an error code, no time before `occurred_at_utc`).
+
+Several API instances can run the relay at once: `SKIP LOCKED` gives each batch to one relay only (four relays over 40 events deliver each exactly once in `OperationsConcurrencyTests`). Delivery is still **at least once**: a crash after the publisher accepted an event but before the commit leaves it due, so it is delivered again. The publisher today is `LoggingOutboxPublisher` (one log line per event, type and ids only); notification delivery replaces it behind `IOutboxPublisher`.
+
+Events stored before this migration get `next_attempt_at_utc = occurred_at_utc`, so undelivered ones go out on the first pass.
 
 ## Not built yet
 
-- The dispatcher that publishes outbox rows, and a background sweep that marks every expired hold. Today, expired holds are marked lazily (step 7) and are never counted, whatever their stored status.
 - Releasing a hold early. Cancellation and the refund ledger are described in `cancellation-and-refunds.md`.
 - Payments (see above).
 

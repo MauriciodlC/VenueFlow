@@ -110,7 +110,7 @@ describe('SearchView', () => {
 
     await wrapper.get('select[name="city"]').setValue('Madrid')
     await wrapper.get('input[name="guests"]').setValue('12')
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form[role="search"]').trigger('submit')
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ city: 'Madrid', guests: '12' })
@@ -143,5 +143,94 @@ describe('SearchView', () => {
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toBe('date must be between today and 365 days ahead.')
+  })
+
+  describe('describe what you need', () => {
+    const parsed = {
+      schemaVersion: 'search-intent-v1',
+      filters: { city: 'Madrid', date: '2026-12-12', guests: 12 },
+      unresolved: [
+        {
+          field: 'accessibility',
+          code: 'accessibility_not_supported',
+          message: "An access need was mentioned; search doesn't filter on it.",
+        },
+      ],
+      dateResolution: {
+        input: 'saturday',
+        value: '2026-12-12',
+        today: '2026-12-11',
+        timeZone: 'Europe/Madrid',
+        rule: 'the next Saturday on or after today (today counts)',
+      },
+      verifiedAvailability: false,
+      model: { provider: 'mock', model: 'mock-intent-v1', promptVersion: 'search-intent-prompt.v1', promptHash: 'h' },
+    }
+
+    it('suggests filters the guest can edit before searching', async () => {
+      const bodies: unknown[] = []
+      fetchMock.mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (url.startsWith('/api/venues/cities')) return json(200, ['Bogota', 'Madrid'])
+        if (url === '/api/search/parse-intent') {
+          bodies.push(JSON.parse(String(init?.body)))
+          return json(200, parsed)
+        }
+        return json(200, page([]))
+      })
+      const { wrapper, router } = await mountAt('/')
+      await flushPromises()
+
+      await wrapper.get('textarea[name="intent"]').setValue('workshop for 12 in Madrid on Saturday, step-free')
+      await wrapper.get('form.intent-search').trigger('submit')
+      await flushPromises()
+
+      expect(bodies[0]).toMatchObject({ query: 'workshop for 12 in Madrid on Saturday, step-free' })
+      expect(typeof (bodies[0] as { timeZone: unknown }).timeZone).toBe('string')
+      const drawer = wrapper.get('[data-testid="intent-drawer"]')
+      expect(drawer.text()).toContain("don't mean a venue is free")
+      expect(drawer.text()).toContain('“saturday” read as the next Saturday')
+      expect(wrapper.get('[data-testid="intent-unresolved"]').text()).toContain('An access need was mentioned')
+      expect((wrapper.get('select[name="intent-city"]').element as HTMLSelectElement).value).toBe('Madrid')
+      expect(router.currentRoute.value.query).toEqual({})
+
+      await wrapper.get('input[name="intent-guests"]').setValue('10')
+      await wrapper.findAll('.intent-actions button')[0].trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ city: 'Madrid', date: '2026-12-12', guests: '10' })
+      expect(wrapper.find('[data-testid="intent-drawer"]').exists()).toBe(false)
+    })
+
+    it('falls back to the filter form when suggestions are unavailable', async () => {
+      respond((url) => {
+        if (url.startsWith('/api/venues/cities')) return json(200, ['Madrid'])
+        if (url === '/api/search/parse-intent') return json(503, { code: 'intent_unavailable', detail: 'off' })
+        return json(200, page([harbor]))
+      })
+      const { wrapper } = await mountAt('/')
+      await flushPromises()
+
+      await wrapper.get('textarea[name="intent"]').setValue('anything')
+      await wrapper.get('form.intent-search').trigger('submit')
+      await flushPromises()
+
+      expect(wrapper.get('form.intent-search [role="alert"]').text()).toContain('Use the filters below')
+      expect(wrapper.find('[data-testid="intent-drawer"]').exists()).toBe(false)
+      expect(wrapper.findAll('[data-testid="result"]')).toHaveLength(1)
+    })
+
+    it('asks for a description instead of sending an empty one', async () => {
+      respond((url) => (url.startsWith('/api/venues/cities') ? json(200, []) : json(200, page([]))))
+      const { wrapper } = await mountAt('/')
+      await flushPromises()
+      fetchMock.mockClear()
+
+      await wrapper.get('form.intent-search').trigger('submit')
+      await flushPromises()
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(wrapper.get('form.intent-search [role="alert"]').text()).toBe('Describe what you are looking for first.')
+    })
   })
 })

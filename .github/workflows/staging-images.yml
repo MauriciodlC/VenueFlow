@@ -1,0 +1,35 @@
+name: Staging images
+
+# Builds the two staging images for one commit and pushes them to GHCR, tagged
+# with the full commit SHA (the only tag infra/terraform/staging accepts). The
+# API image also runs the pre-deploy migration and the worker. Deploying is a
+# separate, reviewed `terraform apply -var image_tag=<sha>` (docs/ops/staging.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository_owner }}
+          TAG: ${{ github.sha }}
+        run: |
+          repo="$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          docker build --target api -t "$repo/venueflow-api:$TAG" .
+          docker build --target web -t "$repo/venueflow-web:$TAG" .
+          docker push "$repo/venueflow-api:$TAG"
+          docker push "$repo/venueflow-web:$TAG"
