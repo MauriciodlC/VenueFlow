@@ -7,10 +7,12 @@ using VenueFlow.Api.Discovery;
 using VenueFlow.Api.Health;
 using VenueFlow.Api.Inventory;
 using VenueFlow.Api.Pricing;
+using VenueFlow.Api.Search;
 using VenueFlow.Api.Venues;
 using VenueFlow.Infrastructure;
 using VenueFlow.Infrastructure.Accounts;
 using VenueFlow.Infrastructure.Persistence;
+using VenueFlow.Infrastructure.Search;
 using VenueFlow.Infrastructure.Seeding;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -51,6 +53,12 @@ builder.Services
         };
     });
 builder.Services.AddAuthorization(AuthPolicies.Add);
+
+// Natural-language search suggestions (section Ai, provider mock by default).
+// Separate from booking: when the model is off or failing, only the suggestion stops.
+var searchIntent = builder.Configuration.GetSection("Ai").Get<SearchIntentOptions>() ?? new SearchIntentOptions();
+builder.Services.AddSearchIntent(searchIntent);
+builder.Services.AddSearchIntentRateLimit(searchIntent);
 
 // Readiness covers the database (source of truth) and Redis (advisory cache).
 builder.Services.AddHealthChecks()
@@ -96,6 +104,7 @@ if (app.Environment.IsDevelopment())
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 // Liveness runs no checks: it only proves the process is serving requests.
 app.MapHealthChecks("/health/live", new HealthCheckOptions
@@ -120,6 +129,7 @@ app.MapHostVenueEndpoints();
 app.MapRoomScheduleEndpoints();
 app.MapHostPricingEndpoints();
 app.MapDiscoveryEndpoints();
+app.MapSearchIntentEndpoints();
 app.MapQuoteEndpoints();
 app.MapBookingEndpoints();
 app.MapHostBookingEndpoints();

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { listCities, searchVenues, type VenueSearchResult, type VenueSummary } from '@/api/discovery'
 import { ApiError } from '@/api/client'
+import IntentSearch from '@/components/discovery/IntentSearch.vue'
 import ResultSkeleton from '@/components/discovery/ResultSkeleton.vue'
 import SearchForm from '@/components/discovery/SearchForm.vue'
 import { parseSearchQuery, toRouteQuery, type SearchQuery } from '@/discovery/searchQuery'
@@ -81,6 +82,12 @@ function venueLink(venue: VenueSummary) {
       Published venues only. Prices are per guest per hour before the service fee and demo tax; open a venue to see
       the full breakdown for a slot.
     </p>
+
+    <IntentSearch
+      :current="search"
+      :cities="cities"
+      @apply="go"
+    />
 
     <SearchForm
       :model-value="search"
