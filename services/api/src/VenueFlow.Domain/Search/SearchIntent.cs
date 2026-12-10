@@ -71,6 +71,7 @@ public static class ModelSearchIntentReader
         ModelSearchIntent? intent;
         try
         {
+            RefuseDuplicateFields(text);
             intent = JsonSerializer.Deserialize<ModelSearchIntent>(text, Options);
         }
         catch (JsonException)
@@ -102,6 +103,27 @@ public static class ModelSearchIntentReader
         }
 
         return intent;
+    }
+
+    /// <summary>
+    /// The serializer keeps the last of two equal keys, so <c>{"city":"Madrid","city":"Bogota"}</c>
+    /// would pass with whichever value came last; schema JSON never repeats a key.
+    /// </summary>
+    private static void RefuseDuplicateFields(string text)
+    {
+        var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(text), new JsonReaderOptions
+        {
+            CommentHandling = JsonCommentHandling.Disallow,
+            AllowTrailingCommas = false,
+        });
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && !seen.Add(reader.GetString()!))
+            {
+                throw Invalid("duplicate_field");
+            }
+        }
     }
 
     private static DomainException Invalid(string reason) =>
