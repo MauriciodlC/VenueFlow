@@ -51,6 +51,7 @@ public sealed class PostgresBookingFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Postgres", ConnectionString());
         builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,abortConnect=false,connectTimeout=200");
+        builder.UseSetting("Operations:IntervalSeconds", "0"); // tests run passes themselves
     }
 
     protected override IHost CreateHost(IHostBuilder builder)

@@ -6,11 +6,13 @@ using VenueFlow.Api.Bookings;
 using VenueFlow.Api.Discovery;
 using VenueFlow.Api.Health;
 using VenueFlow.Api.Inventory;
+using VenueFlow.Api.Operations;
 using VenueFlow.Api.Pricing;
 using VenueFlow.Api.Search;
 using VenueFlow.Api.Venues;
 using VenueFlow.Infrastructure;
 using VenueFlow.Infrastructure.Accounts;
+using VenueFlow.Infrastructure.Operations;
 using VenueFlow.Infrastructure.Persistence;
 using VenueFlow.Infrastructure.Search;
 using VenueFlow.Infrastructure.Seeding;
@@ -60,6 +62,15 @@ var searchIntent = builder.Configuration.GetSection("Ai").Get<SearchIntentOption
 builder.Services.AddSearchIntent(searchIntent);
 builder.Services.AddSearchIntentRateLimit(searchIntent);
 
+// Background work (section Operations): hold-expiry sweep and outbox relay.
+// IntervalSeconds 0 turns the timer off; `dotnet run -- ops-once` runs one pass.
+var operations = builder.Configuration.GetSection("Operations").Get<OperationsOptions>() ?? new OperationsOptions();
+builder.Services.AddOperations(operations);
+if (operations.IntervalSeconds > 0 && !args.Contains("seed", StringComparer.Ordinal) && !args.Contains("ops-once", StringComparer.Ordinal))
+{
+    builder.Services.AddHostedService<OperationsWorker>();
+}
+
 // Readiness covers the database (source of truth) and Redis (advisory cache).
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<VenueFlowDbContext>(name: "database", tags: [HealthTags.Ready])
@@ -93,6 +104,22 @@ if (args.Contains("seed", StringComparer.Ordinal))
             DemoCatalog.VenueCount);
     }
 
+    return;
+}
+
+// `dotnet run -- ops-once` runs one operations pass (expire holds, relay the
+// outbox) against the configured database and exits. Exit code 1 when an
+// event was parked as failed in this pass.
+if (args.Contains("ops-once", StringComparer.Ordinal))
+{
+    var pass = await app.Services.GetRequiredService<OperationsPass>().RunAsync(CancellationToken.None);
+    app.Logger.LogInformation(
+        "Operations pass finished: {HoldsExpired} hold(s) expired, {Dispatched} outbox event(s) published, {Retrying} to retry, {Failed} parked.",
+        pass.HoldsExpired,
+        pass.OutboxDispatched,
+        pass.OutboxRetrying,
+        pass.OutboxFailed);
+    Environment.ExitCode = pass.OutboxFailed > 0 ? 1 : 0;
     return;
 }
 

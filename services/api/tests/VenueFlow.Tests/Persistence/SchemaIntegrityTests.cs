@@ -438,15 +438,34 @@ public sealed class SchemaIntegrityTests : IDisposable
     }
 
     [Fact]
-    public void Latest_migration_adds_cancellations_and_the_refund_ledger()
+    public void Cancellation_migration_adds_cancellations_and_the_refund_ledger()
     {
-        Assert.Equal("20261209134852_BookingCancellationsAndRefundLedger", _db.Database.GetMigrations().Last());
+        Assert.Contains("20261209134852_BookingCancellationsAndRefundLedger", _db.Database.GetMigrations());
 
         var snapshot = _db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
         foreach (var type in new[] { typeof(BookingCancellation), typeof(RefundLedgerEntry), typeof(BookingStatusChange) })
         {
             Assert.NotNull(snapshot.FindEntityType(type.FullName!));
         }
+    }
+
+    [Fact]
+    public void Latest_migration_adds_outbox_retries_and_the_hold_sweep_index()
+    {
+        Assert.Equal("20261210190937_OutboxRelayRetriesAndHoldSweep", _db.Database.GetMigrations().Last());
+
+        var outbox = Model.FindEntityType(typeof(OutboxEvent))!;
+        Assert.Equal(
+            ["ck_outbox_events_attempts", "ck_outbox_events_dispatched", "ck_outbox_events_failed", "ck_outbox_events_next_attempt", "ck_outbox_events_settled_once"],
+            outbox.GetCheckConstraints().Select(check => check.Name).Order(StringComparer.Ordinal));
+        var pending = outbox.GetIndexes().Single(index => index.GetDatabaseName() == "ix_outbox_events_pending");
+        Assert.Equal(nameof(OutboxEvent.NextAttemptAtUtc), Assert.Single(pending.Properties).Name);
+        Assert.Equal("dispatched_at_utc IS NULL AND failed_at_utc IS NULL", pending.GetFilter());
+        Assert.Equal(64, outbox.FindProperty(nameof(OutboxEvent.LastErrorCode))!.GetMaxLength());
+
+        var sweep = Model.FindEntityType(typeof(Hold))!.GetIndexes().Single(index => index.GetDatabaseName() == "ix_holds_active_expires_at_utc");
+        Assert.Equal(nameof(Hold.ExpiresAtUtc), Assert.Single(sweep.Properties).Name);
+        Assert.Equal("status = 'Active'", sweep.GetFilter());
     }
 
     private (string? Table, string? Key) TableAndKey<T>()

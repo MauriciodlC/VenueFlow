@@ -363,6 +363,10 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_holds");
 
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("ix_holds_active_expires_at_utc")
+                        .HasFilter("status = 'Active'");
+
                     b.HasIndex("QuoteId")
                         .HasDatabaseName("ix_holds_quote_id");
 
@@ -620,6 +624,19 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("dispatched_at_utc");
 
+                    b.Property<DateTimeOffset?>("FailedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failed_at_utc");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_error_code");
+
+                    b.Property<DateTimeOffset>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at_utc");
+
                     b.Property<DateTimeOffset>("OccurredAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at_utc");
@@ -638,9 +655,9 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_outbox_events");
 
-                    b.HasIndex("OccurredAtUtc")
+                    b.HasIndex("NextAttemptAtUtc")
                         .HasDatabaseName("ix_outbox_events_pending")
-                        .HasFilter("dispatched_at_utc IS NULL");
+                        .HasFilter("dispatched_at_utc IS NULL AND failed_at_utc IS NULL");
 
                     b.HasIndex("Type", "AggregateId")
                         .IsUnique()
@@ -651,6 +668,12 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_outbox_events_attempts", "attempts >= 0");
 
                             t.HasCheckConstraint("ck_outbox_events_dispatched", "dispatched_at_utc IS NULL OR dispatched_at_utc >= occurred_at_utc");
+
+                            t.HasCheckConstraint("ck_outbox_events_failed", "failed_at_utc IS NULL OR (failed_at_utc >= occurred_at_utc AND last_error_code IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_outbox_events_next_attempt", "next_attempt_at_utc >= occurred_at_utc");
+
+                            t.HasCheckConstraint("ck_outbox_events_settled_once", "dispatched_at_utc IS NULL OR failed_at_utc IS NULL");
                         });
                 });
 
