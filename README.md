@@ -101,3 +101,4 @@ Details, demo data and tests: [docs/setup/getting-started.md](docs/setup/getting
 - [Personas](docs/domain/personas.md)
 - [Capacity invariants](docs/domain/capacity-invariants.md)
 - [ADR 0001: Vue + .NET modular monolith](docs/adr/0001-vue-dotnet-modular-monolith.md)
+- [Staging: rollout, smoke test, rollback and data reset](docs/ops/staging.md)

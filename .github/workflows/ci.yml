@@ -81,6 +81,51 @@ jobs:
           global-json-file: global.json
       - run: dotnet test VenueFlow.sln --configuration Release --filter "FullyQualifiedName~VenueFlow.Tests.Concurrency"
 
+  staging-config:
+    name: Staging Terraform and images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.13.4
+      - name: Terraform format
+        working-directory: infra/terraform
+        run: terraform fmt -check -recursive
+      # No backend and no cloud credentials: the tests plan against mocked providers.
+      - name: Terraform validate and test
+        working-directory: infra/terraform/staging
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+          terraform test
+      - name: Build staging images
+        run: |
+          docker build --target api -t venueflow-api .
+          docker build --target web -t venueflow-web .
+      - name: The API image refuses local-only settings in Staging
+        run: |
+          set +e
+          output="$(docker run --rm \
+            -e DATABASE_URL=postgresql://venueflow:change-me@db.internal/venueflow \
+            -e POSTGRES_SSLMODE=disable \
+            -e REDIS_URL=redis://cache.internal:6379 \
+            venueflow-api migrate 2>&1)"
+          status=$?
+          set -e
+          echo "$output" | grep -q "Refusing to start in Staging" || { echo "$output"; exit 1; }
+          test "$status" -ne 0
+      - name: The web image serves the app and its health check
+        run: |
+          docker run -d --name web -p 8080:8080 -e API_URL=http://127.0.0.1:9 venueflow-web
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="app">'
+          docker rm -f web
+
   e2e:
     name: E2E (Playwright against API, PostgreSQL and Redis)
     needs: [web, api, api-postgres]
