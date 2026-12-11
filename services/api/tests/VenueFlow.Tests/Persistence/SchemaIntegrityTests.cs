@@ -6,6 +6,7 @@ using VenueFlow.Domain.Accounts;
 using VenueFlow.Domain.Bookings;
 using VenueFlow.Domain.Inventory;
 using VenueFlow.Domain.Messaging;
+using VenueFlow.Domain.Policies;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
 using VenueFlow.Infrastructure.Persistence;
@@ -450,9 +451,9 @@ public sealed class SchemaIntegrityTests : IDisposable
     }
 
     [Fact]
-    public void Latest_migration_adds_outbox_retries_and_the_hold_sweep_index()
+    public void Outbox_retry_migration_adds_retries_and_the_hold_sweep_index()
     {
-        Assert.Equal("20261210190937_OutboxRelayRetriesAndHoldSweep", _db.Database.GetMigrations().Last());
+        Assert.Contains("20261210190937_OutboxRelayRetriesAndHoldSweep", _db.Database.GetMigrations());
 
         var outbox = Model.FindEntityType(typeof(OutboxEvent))!;
         Assert.Equal(
@@ -466,6 +467,32 @@ public sealed class SchemaIntegrityTests : IDisposable
         var sweep = Model.FindEntityType(typeof(Hold))!.GetIndexes().Single(index => index.GetDatabaseName() == "ix_holds_active_expires_at_utc");
         Assert.Equal(nameof(Hold.ExpiresAtUtc), Assert.Single(sweep.Properties).Name);
         Assert.Equal("status = 'Active'", sweep.GetFilter());
+    }
+
+    [Fact]
+    public void Latest_migration_adds_venue_policies_with_venue_bound_passages_and_vectors()
+    {
+        Assert.Equal("20261211145642_VenuePoliciesAndChunkEmbeddings", _db.Database.GetMigrations().Last());
+
+        Assert.Equal(("venue_policies", "pk_venue_policies"), TableAndKey<VenuePolicy>());
+        Assert.Equal(("venue_policy_versions", "pk_venue_policy_versions"), TableAndKey<VenuePolicyVersion>());
+        Assert.Equal(("venue_policy_chunks", "pk_venue_policy_chunks"), TableAndKey<VenuePolicyChunk>());
+        Assert.Equal(("policy_chunk_embeddings", "pk_policy_chunk_embeddings"), TableAndKey<PolicyChunkEmbedding>());
+
+        var policy = Model.FindEntityType(typeof(VenuePolicy))!;
+        Assert.True(policy.FindProperty(nameof(VenuePolicy.CurrentVersion))!.IsConcurrencyToken);
+        Assert.True(policy.GetIndexes().Single(index => index.GetDatabaseName() == "ux_venue_policies_venue_id_kind").IsUnique);
+        Assert.True(Model.FindEntityType(typeof(VenuePolicyVersion))!.GetIndexes()
+            .Single(index => index.GetDatabaseName() == "ux_venue_policy_versions_policy_id_version").IsUnique);
+
+        // Passages and vectors can only carry the venue of the row they belong to.
+        var chunkKey = Model.FindEntityType(typeof(VenuePolicyChunk))!.GetForeignKeys()
+            .Single(key => key.PrincipalEntityType.ClrType == typeof(VenuePolicyVersion));
+        Assert.Equal(["VersionId", "VenueId"], chunkKey.Properties.Select(property => property.Name));
+        var embedding = Model.FindEntityType(typeof(PolicyChunkEmbedding))!;
+        Assert.Equal(["ChunkId", "VenueId"], Assert.Single(embedding.GetForeignKeys()).Properties.Select(property => property.Name));
+        Assert.Equal("real[]", embedding.FindProperty(nameof(PolicyChunkEmbedding.Vector))!.GetColumnType());
+        Assert.Contains("ck_policy_chunk_embeddings_dimensions", embedding.GetCheckConstraints().Select(check => check.Name));
     }
 
     private (string? Table, string? Key) TableAndKey<T>()

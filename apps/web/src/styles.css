@@ -606,3 +606,64 @@ button.slot-choice[aria-pressed='true'] .hint {
   font-size: 1.4rem;
   letter-spacing: 0.05em;
 }
+
+.policy-panel {
+  margin-top: 2rem;
+  border-top: 1px solid #d0d5dd;
+  padding-top: 1rem;
+}
+
+.policy-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.policy-question label {
+  flex: 1 1 18rem;
+}
+
+.policy-question textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.policy-question .error {
+  flex-basis: 100%;
+}
+
+.policy-answer .citation {
+  font-size: 0.85em;
+  vertical-align: super;
+  margin-left: 0.1em;
+}
+
+.policy-sources {
+  padding-left: 0;
+  list-style: none;
+}
+
+.policy-source {
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.policy-source.cited {
+  border-color: #2563eb;
+}
+
+.policy-source:target {
+  outline: 3px solid #93c5fd;
+}
+
+.policy-source blockquote {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid #d0d5dd;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

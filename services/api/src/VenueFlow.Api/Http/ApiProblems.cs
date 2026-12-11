@@ -27,6 +27,7 @@ internal static class ApiProblems
         "booking_not_checkable",
         "check_in_not_open",
         "check_in_closed",
+        "stale_version",
     };
 
     // Problems with the request's headers rather than its body.

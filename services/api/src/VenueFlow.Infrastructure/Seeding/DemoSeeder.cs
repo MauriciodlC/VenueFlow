@@ -9,7 +9,7 @@ namespace VenueFlow.Infrastructure.Seeding;
 public sealed record SeedResult(int AccountsAdded, int AccountsAlreadyPresent, int VenuesAdded, int VenuesAlreadyPresent);
 
 /// <summary>
-/// Inserts the demo accounts and venues (with their room schedules and pricing) that are
+/// Inserts the demo accounts and venues (with their room schedules, pricing and policies) that are
 /// not in the database yet.
 /// Running it twice changes nothing; rows that already exist are left as they
 /// are (including their passwords), so to start over reset the database
@@ -105,6 +105,9 @@ public static class DemoSeeder
         {
             await db.SaveChangesAsync(cancellationToken);
         }
+
+        // Demo venues without a policy of a kind get version 1 of the demo text.
+        await DemoPolicies.SeedAsync(db, DemoAccounts.HostId, cancellationToken);
 
         return new SeedResult(
             newAccounts.Count,

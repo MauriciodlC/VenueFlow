@@ -9,6 +9,7 @@ using VenueFlow.Api.Discovery;
 using VenueFlow.Api.Health;
 using VenueFlow.Api.Inventory;
 using VenueFlow.Api.Operations;
+using VenueFlow.Api.Policies;
 using VenueFlow.Api.Pricing;
 using VenueFlow.Api.Search;
 using VenueFlow.Api.Venues;
@@ -16,6 +17,7 @@ using VenueFlow.Infrastructure;
 using VenueFlow.Infrastructure.Accounts;
 using VenueFlow.Infrastructure.Operations;
 using VenueFlow.Infrastructure.Persistence;
+using VenueFlow.Infrastructure.Policies;
 using VenueFlow.Infrastructure.Search;
 using VenueFlow.Infrastructure.Seeding;
 
@@ -72,6 +74,9 @@ builder.Services.AddAuthorization(AuthPolicies.Add);
 var searchIntent = builder.Configuration.GetSection("Ai").Get<SearchIntentOptions>() ?? new SearchIntentOptions();
 builder.Services.AddSearchIntent(searchIntent);
 builder.Services.AddSearchIntentRateLimit(searchIntent);
+
+// Venue policy versions, retrieval and the cited policy assistant (same Ai provider).
+builder.Services.AddPolicyAssistant(searchIntent);
 
 // Background work (section Operations): hold-expiry sweep and outbox relay.
 // IntervalSeconds 0 turns the timer off; `dotnet run -- ops-once` runs one pass.
@@ -211,6 +216,7 @@ app.MapRoomScheduleEndpoints();
 app.MapHostPricingEndpoints();
 app.MapDiscoveryEndpoints();
 app.MapSearchIntentEndpoints();
+app.MapPolicyEndpoints();
 app.MapQuoteEndpoints();
 app.MapBookingEndpoints();
 app.MapHostBookingEndpoints();

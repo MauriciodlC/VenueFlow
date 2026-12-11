@@ -3,6 +3,7 @@ using VenueFlow.Domain.Accounts;
 using VenueFlow.Domain.Bookings;
 using VenueFlow.Domain.Inventory;
 using VenueFlow.Domain.Messaging;
+using VenueFlow.Domain.Policies;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
 
@@ -37,6 +38,14 @@ public sealed class VenueFlowDbContext(DbContextOptions<VenueFlowDbContext> opti
     public DbSet<BookingStatusChange> BookingStatusChanges => Set<BookingStatusChange>();
 
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
+
+    public DbSet<VenuePolicy> VenuePolicies => Set<VenuePolicy>();
+
+    public DbSet<VenuePolicyVersion> VenuePolicyVersions => Set<VenuePolicyVersion>();
+
+    public DbSet<VenuePolicyChunk> VenuePolicyChunks => Set<VenuePolicyChunk>();
+
+    public DbSet<PolicyChunkEmbedding> PolicyChunkEmbeddings => Set<PolicyChunkEmbedding>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

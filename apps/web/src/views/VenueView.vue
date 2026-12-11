@@ -16,6 +16,7 @@ import { ApiError } from '@/api/client'
 import { placeHold } from '@/api/bookings'
 import { forgetIntent, intentKey } from '@/booking/intentKeys'
 import PriceBreakdown from '@/components/discovery/PriceBreakdown.vue'
+import PolicyQuestionPanel from '@/components/policies/PolicyQuestionPanel.vue'
 import { parseSearchQuery } from '@/discovery/searchQuery'
 import { todayIn } from '@/inventory/calendar'
 import { formatMoney } from '@/pricing/money'
@@ -363,6 +364,8 @@ function expiresAt(value: string, timeZoneId: string): string {
           </template>
         </aside>
       </div>
+
+      <PolicyQuestionPanel :venue-id="venue.id" />
     </template>
   </section>
 </template>
