@@ -11,8 +11,8 @@ namespace VenueFlow.Api.Bookings;
 public sealed record CreateHoldRequest(Guid QuoteId);
 
 /// <summary>
-/// A hold as the guest sees it. <c>status</c> is <c>active</c>, <c>confirmed</c>
-/// or <c>expired</c>; an active hold past <c>expiresAtUtc</c> is reported as
+/// A hold as the guest sees it. <c>status</c> is <c>active</c>, <c>confirmed</c>,
+/// <c>expired</c> or <c>released</c> (a declined waitlist offer's hold); an active hold past <c>expiresAtUtc</c> is reported as
 /// expired. <c>serverNowUtc</c> lets a countdown follow the server's clock
 /// rather than the device's.
 /// </summary>
@@ -47,6 +47,7 @@ internal static class BookingWire
     {
         HoldStatus.Active => "active",
         HoldStatus.Confirmed => "confirmed",
+        HoldStatus.Released => "released",
         _ => "expired",
     };
 

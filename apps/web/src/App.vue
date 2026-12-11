@@ -33,6 +33,12 @@ void session.restore()
         My bookings
       </RouterLink>
       <RouterLink
+        v-if="session.hasRole('guest')"
+        :to="{ name: 'my-waitlist' }"
+      >
+        My waitlist
+      </RouterLink>
+      <RouterLink
         v-if="session.hasRole('host')"
         :to="{ name: 'host' }"
       >

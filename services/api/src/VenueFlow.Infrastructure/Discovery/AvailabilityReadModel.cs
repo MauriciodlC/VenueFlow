@@ -11,7 +11,15 @@ namespace VenueFlow.Infrastructure.Discovery;
 /// <param name="SeatsLeft">Seats still on sale: the slot capacity minus active holds and bookings that keep their seats.</param>
 public sealed record AvailableSlot(SlotCandidate Slot, int SeatsLeft, PriceRule Rule);
 
-public sealed record RoomAvailability(Room Room, IReadOnlyList<AvailableSlot> Slots);
+/// <param name="Slots">Slots the party fits into right now.</param>
+/// <param name="SoldOut">
+/// Priced future slots that could seat the party but whose free seats are taken
+/// by holds and bookings: the party can join their waitlist. Null = none.
+/// </param>
+public sealed record RoomAvailability(Room Room, IReadOnlyList<AvailableSlot> Slots, IReadOnlyList<AvailableSlot>? SoldOut = null)
+{
+    public IReadOnlyList<AvailableSlot> SoldOutSlots => SoldOut ?? [];
+}
 
 /// <summary>One published venue's bookable, priced slots on one local date.</summary>
 public sealed record VenueAvailability(Venue Venue, VenuePricing? Pricing, IReadOnlyList<RoomAvailability> Rooms)
@@ -77,12 +85,16 @@ public sealed class AvailabilityReadModel(VenueFlowDbContext db, TimeProvider cl
                 item.Venue,
                 item.Pricing,
                 item.Rooms
-                    .Select(room => new RoomAvailability(
-                        room.Room,
-                        room.Slots
-                            .Select(slot => slot with { SeatsLeft = slot.SeatsLeft - reserved.GetValueOrDefault((room.Room.Id, slot.Slot.StartUtc)) })
-                            .Where(slot => slot.SeatsLeft >= guests)
-                            .ToList()))
+                    .Select(room =>
+                    {
+                        var counted = room.Slots
+                            .Select(slot => slot with { SeatsLeft = Math.Max(0, slot.SeatsLeft - reserved.GetValueOrDefault((room.Room.Id, slot.Slot.StartUtc))) })
+                            .ToList();
+                        return new RoomAvailability(
+                            room.Room,
+                            counted.Where(slot => slot.SeatsLeft >= guests).ToList(),
+                            counted.Where(slot => slot.SeatsLeft < guests).ToList());
+                    })
                     .ToList()))
             .ToList();
     }

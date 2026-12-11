@@ -20,9 +20,9 @@ public sealed partial class OperationsWorker(
             try
             {
                 var result = await pass.RunAsync(stoppingToken);
-                if (result.HoldsExpired + result.OutboxDispatched + result.OutboxRetrying + result.OutboxFailed > 0)
+                if (result.HoldsExpired + result.WaitlistOffersMade + result.OutboxDispatched + result.OutboxRetrying + result.OutboxFailed > 0)
                 {
-                    PassFinished(logger, result.HoldsExpired, result.OutboxDispatched, result.OutboxRetrying, result.OutboxFailed);
+                    PassFinished(logger, result.HoldsExpired, result.WaitlistOffersMade, result.OutboxDispatched, result.OutboxRetrying, result.OutboxFailed);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -49,8 +49,8 @@ public sealed partial class OperationsWorker(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Operations pass: {HoldsExpired} hold(s) expired, {Dispatched} outbox event(s) published, {Retrying} to retry, {Failed} parked.")]
-    private static partial void PassFinished(ILogger logger, int holdsExpired, int dispatched, int retrying, int failed);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Operations pass: {HoldsExpired} hold(s) expired, {OffersMade} waitlist offer(s) made, {Dispatched} outbox event(s) published, {Retrying} to retry, {Failed} parked.")]
+    private static partial void PassFinished(ILogger logger, int holdsExpired, int offersMade, int dispatched, int retrying, int failed);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Operations pass failed with {ExceptionType}; retrying on the next tick.")]
     private static partial void PassFailed(ILogger logger, string exceptionType);

@@ -10,4 +10,7 @@ public enum HoldStatus
 
     /// <summary>Ran out of time before it was confirmed; its seats are free again.</summary>
     Expired,
+
+    /// <summary>Given back before its expiry (a declined waitlist offer); its seats are free again.</summary>
+    Released,
 }

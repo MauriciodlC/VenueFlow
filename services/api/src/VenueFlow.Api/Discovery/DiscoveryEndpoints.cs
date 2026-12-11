@@ -237,19 +237,21 @@ internal static class DiscoveryEndpoints
                     room.Room.Id,
                     room.Room.Name,
                     room.Room.Capacity,
-                    room.Slots
-                        .Select(slot => new AvailableSlotResponse(
-                            ScheduleWire.FormatTime(slot.Slot.LocalStart),
-                            ScheduleWire.FormatTime(slot.Slot.LocalEnd),
-                            slot.Slot.StartUtc,
-                            slot.Slot.EndUtc,
-                            ScheduleWire.FormatOffset(slot.Slot.UtcOffset),
-                            slot.SeatsLeft,
-                            slot.Rule.Label,
-                            slot.Rule.HourlyRateMinor))
-                        .ToList()))
+                    room.Slots.Select(SlotResponse).ToList(),
+                    room.SoldOutSlots.Select(SlotResponse).ToList()))
                 .ToList()));
     }
+
+    private static AvailableSlotResponse SlotResponse(AvailableSlot slot) =>
+        new(
+            ScheduleWire.FormatTime(slot.Slot.LocalStart),
+            ScheduleWire.FormatTime(slot.Slot.LocalEnd),
+            slot.Slot.StartUtc,
+            slot.Slot.EndUtc,
+            ScheduleWire.FormatOffset(slot.Slot.UtcOffset),
+            slot.SeatsLeft,
+            slot.Rule.Label,
+            slot.Rule.HourlyRateMinor);
 
     /// <summary>
     /// One entry per city as the search filter sees it (case-insensitive), so

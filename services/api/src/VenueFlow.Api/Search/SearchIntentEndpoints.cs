@@ -35,18 +35,34 @@ internal static class SearchIntentEndpoints
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                     }));
+            // Policy questions get their own counter with the same allowance.
+            limiter.AddPolicy(Policies.PolicyEndpoints.RateLimitPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    PartitionKey(context),
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = options.PermitPerMinute,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                    }));
             limiter.OnRejected = async (rejected, cancellationToken) =>
             {
                 var response = rejected.HttpContext.Response;
+                var isPolicyQuestion = rejected.HttpContext.Request.Path.Value?.EndsWith("/policy-questions", StringComparison.Ordinal) == true;
                 if (rejected.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                 {
                     response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                 }
 
-                await ApiProblems.Problem(
-                        StatusCodes.Status429TooManyRequests,
-                        "intent_quota_exceeded",
-                        "Too many filter suggestions in a minute. Use the filter form or try again shortly.")
+                await (isPolicyQuestion
+                        ? ApiProblems.Problem(
+                            StatusCodes.Status429TooManyRequests,
+                            "policy_question_quota_exceeded",
+                            "Too many policy questions in a minute. Read the policies below or try again shortly.")
+                        : ApiProblems.Problem(
+                            StatusCodes.Status429TooManyRequests,
+                            "intent_quota_exceeded",
+                            "Too many filter suggestions in a minute. Use the filter form or try again shortly."))
                     .ExecuteAsync(rejected.HttpContext);
             };
         });

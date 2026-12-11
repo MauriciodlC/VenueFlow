@@ -37,8 +37,8 @@ const availability = {
   currency: 'EUR',
   currencyExponent: 2,
   rooms: [
-    { roomId: 'r1', name: 'Workshop Hall', capacity: 24, slots: [slot] },
-    { roomId: 'r2', name: 'Quiet Room', capacity: 8, slots: [] },
+    { roomId: 'r1', name: 'Workshop Hall', capacity: 24, slots: [slot], soldOutSlots: [] },
+    { roomId: 'r2', name: 'Quiet Room', capacity: 8, slots: [], soldOutSlots: [{ ...slot, seatsLeft: 1, priceLabel: 'Quiet Room weekdays' }] },
   ],
 }
 const price = {
@@ -215,9 +215,81 @@ describe('VenueView', () => {
     await wrapper.get('[data-testid="hold-seats"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('aside [role="alert"]').text()).toBe('Those seats were just taken. Pick another slot.')
+    expect(wrapper.get('aside [role="alert"]').text()).toBe('Those seats were just taken. Join the waitlist below, or pick another slot.')
     expect(availabilityCalls).toBe(2)
     expect(sessionStorage.getItem('venueflow:intent:hold:q1')).toBeNull()
+    // The same saved quote can queue for the slot instead.
+    expect(wrapper.find('[data-testid="hold-seats"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="join-waitlist"]').text()).toBe('Join the waitlist')
+  })
+
+  it('lists sold-out slots and joins their waitlist with the saved quote and one key per tab', async () => {
+    const joins: { key: string; body: unknown }[] = []
+    let attempts = 0
+    api({
+      '/api/quotes/preview': () => json(200, { ...preview, roomId: 'r2', roomName: 'Quiet Room' }),
+      '/api/quotes': () =>
+        json(201, { ...preview, id: 'q2', roomId: 'r2', createdAtUtc: '2026-11-26T10:00:00+00:00', expiresAtUtc: '2026-11-26T10:15:00+00:00' }),
+      '/api/waitlist': (init) => {
+        joins.push({ key: (init?.headers as Record<string, string>)['Idempotency-Key']!, body: JSON.parse(String(init?.body)) })
+        attempts++
+        if (attempts === 1) throw new TypeError('Failed to fetch')
+        return json(201, { id: 'w1', status: 'waiting', position: 2, partySize: 3 })
+      },
+    })
+    sessionStorage.clear()
+    const session = useSessionStore()
+    session.user = { id: 'g1', email: 'guest@example.test', displayName: 'Gina Guest', role: 'guest' }
+    const { wrapper, router } = await mountAt('/venues/v1?date=2026-12-01&guests=3')
+    router.addRoute({ path: '/me/waitlist', name: 'my-waitlist', component: Stub })
+    await flushPromises()
+
+    const soldOut = wrapper.get('[data-testid="sold-out-slots"] button')
+    expect(wrapper.text()).toContain('Sold out for 3 guests · join the waitlist')
+    expect(soldOut.text()).toContain('Only 1 left')
+    await soldOut.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('aside .notice').text()).toContain('holds them for 30 minutes')
+    await wrapper.get('aside button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="hold-seats"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="join-waitlist"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('aside [role="alert"]').text()).toContain('will not be queued twice')
+    await wrapper.get('[data-testid="join-waitlist"]').trigger('click')
+    await flushPromises()
+
+    expect(joins.map((join) => join.body)).toEqual([{ quoteId: 'q2' }, { quoteId: 'q2' }])
+    expect(joins[0]!.key).toMatch(/^waitlist-join-/)
+    expect(joins[1]!.key).toBe(joins[0]!.key)
+    expect(wrapper.get('[data-testid="waitlist-joined"]').text()).toContain("You're on the waitlist, 2nd in line.")
+    expect(sessionStorage.getItem('venueflow:intent:waitlist-join:q2')).toBeNull()
+  })
+
+  it('offers the hold instead when seats came back before joining', async () => {
+    api({
+      '/api/quotes/preview': () => json(200, preview),
+      '/api/quotes': () =>
+        json(201, { ...preview, id: 'q3', createdAtUtc: '2026-11-26T10:00:00+00:00', expiresAtUtc: '2026-11-26T10:15:00+00:00' }),
+      '/api/waitlist': () => json(409, { code: 'seats_available', detail: 'There are enough seats left for your party.' }),
+    })
+    sessionStorage.clear()
+    const session = useSessionStore()
+    session.user = { id: 'g1', email: 'guest@example.test', displayName: 'Gina Guest', role: 'guest' }
+    const { wrapper } = await mountAt('/venues/v1?date=2026-12-01&guests=3')
+    await flushPromises()
+    await wrapper.get('[data-testid="sold-out-slots"] button').trigger('click')
+    await flushPromises()
+    await wrapper.get('aside button').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-testid="join-waitlist"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('aside [role="alert"]').text()).toContain('hold them now')
+    expect(wrapper.find('[data-testid="hold-seats"]').exists()).toBe(true)
+    expect(sessionStorage.getItem('venueflow:intent:waitlist-join:q3')).toBeNull()
   })
 
   it('sends the shown currency when saving and re-prices after a currency change', async () => {

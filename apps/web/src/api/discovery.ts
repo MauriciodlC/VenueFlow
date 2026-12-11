@@ -77,6 +77,8 @@ export interface RoomAvailability {
   name: string
   capacity: number
   slots: AvailableSlot[]
+  /** Slots the room could seat the party in but whose seats are held or booked: join their waitlist instead. */
+  soldOutSlots: AvailableSlot[]
 }
 
 export interface VenueAvailability {

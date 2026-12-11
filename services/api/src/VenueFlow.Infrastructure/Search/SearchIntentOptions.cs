@@ -24,6 +24,12 @@ public sealed class SearchIntentOptions
 
     public string? ApiKey { get; set; }
 
+    /// <summary>
+    /// Embedding model for venue policy passages on the hosted/local provider
+    /// (same endpoint and key). Unset: the deterministic mock embedder.
+    /// </summary>
+    public string? EmbeddingModel { get; set; }
+
     /// <summary>How long one model call may take before the guest is sent to the filter form.</summary>
     public int TimeoutSeconds { get; set; } = 8;
 
@@ -49,6 +55,11 @@ public sealed class SearchIntentOptions
         if (PermitPerMinute is < 1 or > 10_000 || DailyCallBudget < 0)
         {
             throw new InvalidOperationException("Ai:PermitPerMinute must be 1-10000 and Ai:DailyCallBudget 0 or more.");
+        }
+
+        if (EmbeddingModel is { Length: > 80 })
+        {
+            throw new InvalidOperationException("Ai:EmbeddingModel must be at most 80 characters.");
         }
 
         if (Provider is Hosted or Local)

@@ -9,7 +9,7 @@
  * and the other gets a clear conflict (for example `hold_already_confirmed`).
  */
 
-export type Intent = 'hold' | 'confirm'
+export type Intent = 'hold' | 'confirm' | 'waitlist-join' | 'waitlist-accept'
 
 const PREFIX = 'venueflow:intent:'
 
