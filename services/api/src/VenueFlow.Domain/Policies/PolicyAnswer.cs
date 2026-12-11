@@ -89,7 +89,11 @@ public static class ModelPolicyAnswerReader
 /// <item>every sentence (text up to <c>.</c>, <c>!</c> or <c>?</c> before a capital letter or digit, or up to a marker) ends with a marker <c>[n]</c> (optionally followed by the full stop), and every <c>n</c> is one of the retrieved sources;</item>
 /// <item>there are no other square brackets (forged or malformed markers);</item>
 /// <item>every number in a sentence appears as a number in one of the sources that sentence cites;</item>
-/// <item>it contains no link or markup.</item>
+/// <item>it contains no link or markup: no <c>://</c>, <c>www.</c>, <c>mailto:</c>/<c>javascript:</c>,
+/// e-mail address, bare domain name or angle bracket;</item>
+/// <item>it contains no invisible format or control characters (zero-width, bidirectional overrides),
+/// which could hide or reorder text the guest reads;</item>
+/// <item>it has no look-alike brackets (full-width or CJK) that could pass for a marker.</item>
 /// </list>
 /// Otherwise the guest gets the no-answer fallback with the sources to read.
 /// </summary>
@@ -109,13 +113,19 @@ public static partial class PolicyCitations
             return PolicyAnswerCheck.Refused("answer_too_long");
         }
 
-        if (text.Contains("://", StringComparison.Ordinal) || text.Contains('<') || text.Contains('>'))
+        if (text.Any(character => char.GetUnicodeCategory(character) is System.Globalization.UnicodeCategory.Format
+                || (char.IsControl(character) && character != '\n')))
+        {
+            return PolicyAnswerCheck.Refused("hidden_characters");
+        }
+
+        if (text.Contains("://", StringComparison.Ordinal) || text.Contains('<') || text.Contains('>') || LinkLike().IsMatch(text))
         {
             return PolicyAnswerCheck.Refused("markup_or_link");
         }
 
-        // Remove the valid markers; any bracket left over is forged or malformed.
-        if (Marker().Replace(text, string.Empty).IndexOfAny(['[', ']']) >= 0)
+        // Remove the valid markers; any bracket left over (or a look-alike) is forged or malformed.
+        if (Marker().Replace(text, string.Empty).IndexOfAny(['[', ']', '［', '］', '【', '】', '〔', '〕', '⟦', '⟧']) >= 0)
         {
             return PolicyAnswerCheck.Refused("malformed_citation");
         }
@@ -191,6 +201,11 @@ public static partial class PolicyCitations
     // letter, digit, opening quote/bracket), or after a marker. "9 a.m. and" stays one sentence.
     [GeneratedRegex(@"(?<=[.!?])\s+(?=[\p{Lu}\d¿¡""(])|(?<=\])\s+(?=\S)")]
     private static partial Regex SentenceBreak();
+
+    // www., a script/mail URI scheme, an e-mail address or a bare domain ("evil.example",
+    // "pay.me/now"). Abbreviations such as "a.m." or "e.g." have one letter before the dot and don't match.
+    [GeneratedRegex(@"(?i:\bwww\.|\b(?:mailto|javascript|vbscript):)|[\w.+-]+@[\w-]+\.\w|\b[\p{L}\d-]{2,}(?:\.[\p{L}\d-]+)*\.\p{Ll}{2,}\b")]
+    private static partial Regex LinkLike();
 
     [GeneratedRegex(@"\d+(?:[.,]\d+)?")]
     private static partial Regex Number();

@@ -49,8 +49,9 @@ nothing else. The answer is shown only if it passes the citation check:
 | Check | Refusal code (logged, not shown) |
 |---|---|
 | Non-empty, ≤ 1,200 characters, ≤ 8 sentences | `empty_answer`, `answer_too_long`, `too_many_sentences` |
-| No links or markup | `markup_or_link` |
-| No square brackets other than `[n]` markers | `malformed_citation` |
+| No links or markup: `://`, `www.`, `mailto:`/`javascript:`, e-mail addresses, bare domains (`cheap-rooms.test`, `pay.me/now`), `<` `>` | `markup_or_link` |
+| No invisible format or control characters (zero-width, bidirectional overrides) | `hidden_characters` |
+| No square brackets other than `[n]` markers, and no look-alike brackets (`［］`, `【】`, `〔〕`, `⟦⟧`) | `malformed_citation` |
 | Every marker names a retrieved passage | `unknown_source` |
 | Every sentence ends with a marker | `uncited_sentence` |
 | Every number appears in a passage that sentence cites | `unsupported_number` |
@@ -65,6 +66,21 @@ Otherwise the response is `no_answer` and still lists the passages:
 | `unsupported_answer` | The answer failed a check above |
 | `assistant_off` | `Ai:Provider=off` |
 | `assistant_unavailable` | Timeout, provider error or daily budget used up |
+
+## Trust boundary
+
+| Threat | What stops it | Tested in |
+|---|---|---|
+| A question about venue A sees venue B's text | Venue id comes from the route only (extra body fields are ignored); passages, versions, policies and vectors are all filtered by it, and composite foreign keys tie each passage and vector to its venue | `PolicyTrustBoundaryTests` (lookalike policy at another venue, empty venue, retriever per question) |
+| An answer repeats another venue's figures | Numbers must appear in the cited passage, and only the asked venue's passages can be cited | `An_answer_quoting_another_venues_figures_is_refused` |
+| Policy text tries to act as instructions ("ignore previous instructions", fake `</sources>` tags, closing quotes) | Passages travel as one JSON array (quotes and `<` `>` escaped) in their own message after the fixed instructions; parsed back, each text equals the stored passage | `Instructions_in_policy_text_travel_as_escaped_data` |
+| A model follows injected text: links, forged `[9]`, markup, hidden characters, new figures, uncited claims | The citation check refuses the answer; the guest gets `unsupported_answer` and the passages to read | `Answers_that_follow_injected_instructions_are_refused`, `PolicyCitationsTests` |
+| The question tries to change the rules | It is only ever the user message; figures it asks for still need a cited passage | `Instructions_in_the_question_stay_in_the_user_message_and_cant_add_figures` |
+
+A host's own policy text is trusted for that host's venue: if it states a figure, an answer may
+repeat it with a citation. The check can't tell a fair paraphrase from a twisted one when no
+number is involved, and spelled-out numbers ("ninety days") aren't compared — the cited passage
+is always shown next to the answer so the guest can check it.
 
 ## Providers
 
