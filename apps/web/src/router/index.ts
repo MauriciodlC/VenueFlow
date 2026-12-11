@@ -44,6 +44,12 @@ export const router = createRouter({
       meta: { title: 'My bookings', roles: ['guest'] },
     },
     {
+      path: '/me/waitlist',
+      name: 'my-waitlist',
+      component: () => import('@/views/MyWaitlistView.vue'),
+      meta: { title: 'My waitlist', roles: ['guest'] },
+    },
+    {
       path: '/host',
       name: 'host',
       component: () => import('@/views/HostWorkspaceView.vue'),

@@ -66,3 +66,34 @@ slot, quantity, expiry) for the notification sender.
 
 Other guests' entries and offers answer `404 waitlist_entry_not_found` /
 `waitlist_offer_not_found`.
+
+## Availability
+
+`GET /api/venues/{id}/availability` lists, per room, `slots` the party fits
+into and `soldOutSlots`: priced future slots the room could seat the party in
+but whose seats are held or booked (`seatsLeft` below the party size). Those
+are the slots a guest can queue for; slots too small for the party, unpriced
+or already started appear in neither list.
+
+## Web app
+
+- **Venue page:** sold-out slots are listed under each room as "Sold out ·
+  join the waitlist". Choosing one prices it like any slot; after saving the
+  quote the button is **Join the waitlist** instead of holding seats. When a
+  hold fails because the seats were just taken (`inventory_unavailable`), the
+  same saved quote can join the waitlist. If seats came back in the meantime
+  (`seats_available`), the page switches back to **Hold seats and review**.
+- **My waitlist** (`/me/waitlist`, guests only): entries with something to
+  answer first, then waiting ones with their place in line, then closed ones.
+  A pending offer shows when its hold ends and a countdown on the server's
+  clock; **Accept and book** opens the booking, **Decline…** asks before giving
+  the seats away. An offer that ran out reads as "Offer ran out" without a
+  reload; refusals from the API (`waitlist_offer_expired` and others) are
+  explained and the list is reloaded. The page polls every 30 seconds while
+  an entry is waiting or offered, so new offers appear without a reload.
+- Join and accept send one `Idempotency-Key` per intent and tab
+  (`waitlist-join:<quote>`, `waitlist-accept:<offer>` in `sessionStorage`),
+  reused on retries, so a dropped connection never queues or books twice.
+
+Offers are not pushed to guests yet: the `waitlist.offer_made` outbox event is
+logged by the relay, and guests see offers on **My waitlist**.

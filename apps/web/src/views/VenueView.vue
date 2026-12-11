@@ -14,7 +14,9 @@ import {
 } from '@/api/discovery'
 import { ApiError } from '@/api/client'
 import { placeHold } from '@/api/bookings'
+import { joinWaitlist, type WaitlistEntry } from '@/api/waitlist'
 import { forgetIntent, intentKey } from '@/booking/intentKeys'
+import { queuePlace, waitlistProblem } from '@/booking/waitlist'
 import PriceBreakdown from '@/components/discovery/PriceBreakdown.vue'
 import PolicyQuestionPanel from '@/components/policies/PolicyQuestionPanel.vue'
 import { parseSearchQuery } from '@/discovery/searchQuery'
@@ -35,13 +37,16 @@ const loading = ref(true)
 const notFound = ref(false)
 const error = ref<string | null>(null)
 
-const selected = ref<{ room: RoomAvailability; slot: AvailableSlot } | null>(null)
+/** `soldOut`: the party no longer fits, so the saved quote goes to the slot's waitlist instead of a hold. */
+const selected = ref<{ room: RoomAvailability; slot: AvailableSlot; soldOut: boolean } | null>(null)
 const quote = ref<Quote | null>(null)
 const quoting = ref(false)
 const quoteError = ref<string | null>(null)
 const saved = ref<Quote | null>(null)
 const saving = ref(false)
 const holding = ref(false)
+const joining = ref(false)
+const joined = ref<WaitlistEntry | null>(null)
 
 const date = ref('')
 const guests = ref(1)
@@ -57,6 +62,7 @@ async function load() {
   selected.value = null
   quote.value = null
   saved.value = null
+  joined.value = null
   try {
     const detail = await getVenue(venueId.value)
     venue.value = detail
@@ -81,10 +87,11 @@ function applyFilters() {
   void router.push({ name: 'venue', params: { id: venueId.value }, query })
 }
 
-async function choose(room: RoomAvailability, slot: AvailableSlot) {
-  selected.value = { room, slot }
+async function choose(room: RoomAvailability, slot: AvailableSlot, soldOut = false) {
+  selected.value = { room, slot, soldOut }
   quote.value = null
   saved.value = null
+  joined.value = null
   quoteError.value = null
   quoting.value = true
   try {
@@ -139,8 +146,10 @@ async function hold() {
     if (problem instanceof ApiError && problem.code === 'inventory_unavailable') {
       // Someone else took the seats first: a new attempt needs a new key, and
       // the slot list should show what is really left.
+      // Someone else took the seats first: the saved quote can still join the waitlist.
       forgetIntent('hold', quoteId)
-      quoteError.value = 'Those seats were just taken. Pick another slot.'
+      if (selected.value) selected.value = { ...selected.value, soldOut: true }
+      quoteError.value = 'Those seats were just taken. Join the waitlist below, or pick another slot.'
       await refreshAvailability()
     } else if (problem instanceof ApiError && problem.code === 'quote_expired') {
       forgetIntent('hold', quoteId)
@@ -149,6 +158,36 @@ async function hold() {
     }
   } finally {
     holding.value = false
+  }
+}
+
+/** Queue for the sold-out slot with the saved quote; seats are offered later as a real hold. */
+async function joinQueue() {
+  const quoteId = saved.value?.id
+  if (!quoteId || joining.value) return
+  joining.value = true
+  quoteError.value = null
+  try {
+    const result = await joinWaitlist(quoteId, intentKey('waitlist-join', quoteId))
+    joined.value = result.value
+    forgetIntent('waitlist-join', quoteId)
+  } catch (problem) {
+    const code = problem instanceof ApiError ? problem.code : null
+    quoteError.value =
+      waitlistProblem(code) ?? message(problem, 'We could not reach VenueFlow. Try again; you will not be queued twice.')
+    if (code === 'seats_available' && selected.value) {
+      // Seats came back: offer the hold instead.
+      forgetIntent('waitlist-join', quoteId)
+      selected.value = { ...selected.value, soldOut: false }
+      await refreshAvailability()
+    } else if (code === 'quote_expired') {
+      forgetIntent('waitlist-join', quoteId)
+      saved.value = null
+    } else if (code === 'waitlist_already_joined') {
+      forgetIntent('waitlist-join', quoteId)
+    }
+  } finally {
+    joining.value = false
   }
 }
 
@@ -166,6 +205,10 @@ function rate(slot: AvailableSlot): string {
   const current = availability.value
   if (!current?.currency || current.currencyExponent === null) return ''
   return formatMoney(slot.hourlyRateMinor, current.currency, current.currencyExponent)
+}
+
+function partyLabel(count: number): string {
+  return count === 1 ? '1 guest' : `${count} guests`
 }
 
 function isSelected(room: RoomAvailability, slot: AvailableSlot): boolean {
@@ -284,7 +327,7 @@ function expiresAt(value: string, timeZoneId: string): string {
                 v-if="room.slots.length === 0"
                 class="hint"
               >
-                No free slots for {{ availability.guests === 1 ? '1 guest' : `${availability.guests} guests` }} on {{ availability.date }}.
+                No free slots for {{ partyLabel(availability.guests) }} on {{ availability.date }}.
               </p>
               <ul
                 v-else
@@ -306,6 +349,32 @@ function expiresAt(value: string, timeZoneId: string): string {
                   </button>
                 </li>
               </ul>
+              <template v-if="room.soldOutSlots.length > 0">
+                <h3 class="sold-out-heading">
+                  Sold out for {{ partyLabel(availability.guests) }} · join the waitlist
+                </h3>
+                <ul
+                  class="slot-choices"
+                  data-testid="sold-out-slots"
+                >
+                  <li
+                    v-for="slot in room.soldOutSlots"
+                    :key="slot.startUtc"
+                  >
+                    <button
+                      type="button"
+                      class="slot-choice sold-out"
+                      :aria-pressed="isSelected(room, slot) ? 'true' : 'false'"
+                      :aria-label="`${slot.localStart} to ${slot.localEnd}, sold out, ${slot.seatsLeft} seats left: join the waitlist`"
+                      @click="choose(room, slot, true)"
+                    >
+                      <span class="slot-time">{{ slot.localStart }}–{{ slot.localEnd }}</span>
+                      <span>{{ rate(slot) }}/guest-hour</span>
+                      <span class="hint">{{ slot.seatsLeft === 0 ? 'Full' : `Only ${slot.seatsLeft} left` }}</span>
+                    </button>
+                  </li>
+                </ul>
+              </template>
             </section>
           </template>
         </div>
@@ -317,7 +386,14 @@ function expiresAt(value: string, timeZoneId: string): string {
         >
           <h2>{{ selected.room.name }}, {{ selected.slot.localStart }}–{{ selected.slot.localEnd }}</h2>
           <p class="hint">
-            {{ availability?.date }} · UTC{{ selected.slot.utcOffset }} · {{ search.guests === 1 ? '1 guest' : `${search.guests} guests` }}
+            {{ availability?.date }} · UTC{{ selected.slot.utcOffset }} · {{ partyLabel(search.guests) }}
+          </p>
+          <p
+            v-if="selected.soldOut && !joined"
+            class="notice"
+          >
+            Sold out for your party. Save the quote and join the waitlist: when seats free up you get an offer that
+            holds them for 30 minutes at this price.
           </p>
           <p
             v-if="quoteError"
@@ -331,11 +407,34 @@ function expiresAt(value: string, timeZoneId: string): string {
             :loading="quoting"
           />
           <template v-if="quote && !quoting">
-            <template v-if="saved?.expiresAtUtc">
+            <div
+              v-if="joined"
+              class="success"
+              data-testid="waitlist-joined"
+            >
+              <p>
+                You're on the waitlist{{ joined.position ? `, ${queuePlace(joined.position)}` : '' }}.
+                We'll offer you the seats when they free up.
+              </p>
+              <RouterLink :to="{ name: 'my-waitlist' }">
+                See your waitlist
+              </RouterLink>
+            </div>
+            <template v-else-if="saved?.expiresAtUtc">
               <p class="success">
                 Quote saved. This price is held for you until {{ expiresAt(saved.expiresAtUtc, saved.slot.timeZoneId) }}.
               </p>
               <button
+                v-if="selected.soldOut"
+                type="button"
+                :disabled="joining"
+                data-testid="join-waitlist"
+                @click="joinQueue"
+              >
+                {{ joining ? 'Joining…' : 'Join the waitlist' }}
+              </button>
+              <button
+                v-else
                 type="button"
                 :disabled="holding"
                 data-testid="hold-seats"

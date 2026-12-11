@@ -26,7 +26,8 @@ body {
 
 .topbar nav {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
   flex: 1;
 }
 
@@ -36,8 +37,22 @@ body {
 
 .account {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem 0.75rem;
+}
+
+/* Phones: brand and links on top, the signed-in account on its own line. */
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .account {
+    flex-basis: 100%;
+  }
 }
 
 .content {
@@ -666,4 +681,23 @@ button.slot-choice[aria-pressed='true'] .hint {
   border-left: 3px solid #d0d5dd;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.sold-out-heading {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 0.75rem 0 0.4rem;
+}
+
+button.slot-choice.sold-out {
+  background: #f8f9fb;
+  border-style: dashed;
+  border-color: #98a2b3;
+}
+
+button.slot-choice.sold-out[aria-pressed='true'] {
+  background: #475467;
+  border-color: #475467;
+  border-style: solid;
+  color: #fff;
 }

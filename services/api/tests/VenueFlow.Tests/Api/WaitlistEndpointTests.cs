@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VenueFlow.Api.Bookings;
+using VenueFlow.Api.Discovery;
 using VenueFlow.Api.Pricing;
 using VenueFlow.Domain.Accounts;
 using VenueFlow.Domain.Bookings;
@@ -84,6 +85,13 @@ public sealed class WaitlistEndpointTests(BookingApiFactory factory) : IClassFix
         using var third = await factory.SignedInClientAsync(await WaitlistSteps.AddGuestAsync(factory, "Tara Third"));
         var (date, start) = CancellationSteps.Slot(DayOfWeek.Tuesday, 11, 0, minDaysAhead: 9);
         var full = await CancellationSteps.BookAsync(owner, start, 8, "wait-full");
+
+        // Availability lists the slot as sold out (waitlist-able) instead of dropping it.
+        var availability = await second.GetFromJsonAsync<VenueAvailabilityResponse>(
+            $"/api/venues/{CancellationSteps.Riverside}/availability?date={DemoDates.Iso(date)}&guests=2");
+        var room = Assert.Single(availability!.Rooms, item => item.RoomId == CancellationSteps.QuietRoom);
+        Assert.DoesNotContain(room.Slots, slot => slot.StartUtc == start);
+        Assert.Equal(0, Assert.Single(room.SoldOutSlots, slot => slot.StartUtc == start).SeatsLeft);
 
         // Sold out: the hold fails, the waitlist takes the same quote.
         var quote = await WaitlistSteps.QuoteAsync(second, start, 2);

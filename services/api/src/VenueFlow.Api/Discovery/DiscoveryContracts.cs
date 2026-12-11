@@ -55,7 +55,17 @@ public sealed record AvailableSlotResponse(
     string PriceLabel,
     long HourlyRateMinor);
 
-public sealed record RoomAvailabilityResponse(Guid RoomId, string Name, int Capacity, IReadOnlyList<AvailableSlotResponse> Slots);
+/// <summary>
+/// A room's slots for the requested party. <c>soldOutSlots</c> are slots the room
+/// could seat the party in but whose seats are held or booked; the guest can
+/// join their waitlist with a saved quote.
+/// </summary>
+public sealed record RoomAvailabilityResponse(
+    Guid RoomId,
+    string Name,
+    int Capacity,
+    IReadOnlyList<AvailableSlotResponse> Slots,
+    IReadOnlyList<AvailableSlotResponse> SoldOutSlots);
 
 public sealed record VenueAvailabilityResponse(
     Guid VenueId,
