@@ -6,6 +6,7 @@ using VenueFlow.Domain.Messaging;
 using VenueFlow.Domain.Policies;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
+using VenueFlow.Domain.Waitlist;
 
 namespace VenueFlow.Infrastructure.Persistence;
 
@@ -46,6 +47,10 @@ public sealed class VenueFlowDbContext(DbContextOptions<VenueFlowDbContext> opti
     public DbSet<VenuePolicyChunk> VenuePolicyChunks => Set<VenuePolicyChunk>();
 
     public DbSet<PolicyChunkEmbedding> PolicyChunkEmbeddings => Set<PolicyChunkEmbedding>();
+
+    public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
+
+    public DbSet<WaitlistOffer> WaitlistOffers => Set<WaitlistOffer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

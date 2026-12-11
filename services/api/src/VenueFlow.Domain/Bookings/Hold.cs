@@ -102,6 +102,68 @@ public sealed class Hold
         };
     }
 
+    /// <summary>
+    /// Holds the seats of a waitlist offer for <paramref name="holdFor"/> (capped at
+    /// the slot's start). Unlike <see cref="Place"/> the quote may have expired: the
+    /// guest keeps the price they were quoted when they joined the waitlist. The
+    /// caller has locked the slot and checked the seats are free.
+    /// </summary>
+    public static Hold PlaceForOffer(Guid id, Guid offerId, InventorySlot slot, QuoteSnapshot quote, TimeSpan holdFor, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        ArgumentNullException.ThrowIfNull(quote);
+        if (id == Guid.Empty || offerId == Guid.Empty)
+        {
+            throw new DomainException("hold_reference_required", "A hold needs an id and an offer.");
+        }
+
+        if (holdFor <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(holdFor), "An offer hold needs a positive duration.");
+        }
+
+        if (quote.RoomId != slot.RoomId || quote.SlotStartUtc != slot.StartUtc || quote.SlotEndUtc != slot.EndUtc)
+        {
+            throw new DomainException("hold_slot_mismatch", "The quote is for a different slot.");
+        }
+
+        var created = TrimToMicroseconds(now);
+        if (slot.StartUtc <= created)
+        {
+            throw new DomainException("slot_in_past", "That slot has already started.");
+        }
+
+        var expires = created + holdFor;
+        return new Hold
+        {
+            Id = id,
+            GuestId = quote.GuestId,
+            SlotId = slot.Id,
+            QuoteId = quote.Id,
+            Quantity = quote.PartySize,
+            Status = HoldStatus.Active,
+            IdempotencyKey = OfferKey(offerId),
+            CreatedAtUtc = created,
+            ExpiresAtUtc = expires < slot.StartUtc ? expires : slot.StartUtc,
+        };
+    }
+
+    /// <summary>The hold key of a waitlist offer: one hold per offer, never sent by a client.</summary>
+    public static string OfferKey(Guid offerId) => $"waitlist-offer:{offerId:N}";
+
+    /// <summary>Gives an active hold's seats back early. Returns false (and changes nothing) for any other hold.</summary>
+    public bool Release(DateTimeOffset now)
+    {
+        if (!IsActiveAt(now))
+        {
+            return false;
+        }
+
+        Status = HoldStatus.Released;
+        ClosedAtUtc = TrimToMicroseconds(now);
+        return true;
+    }
+
     /// <summary>Marks the hold as turned into a booking. Only an active, unexpired hold can be confirmed.</summary>
     public void Confirm(DateTimeOffset now)
     {

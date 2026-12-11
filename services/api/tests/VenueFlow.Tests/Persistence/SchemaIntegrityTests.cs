@@ -9,6 +9,7 @@ using VenueFlow.Domain.Messaging;
 using VenueFlow.Domain.Policies;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Domain.Venues;
+using VenueFlow.Domain.Waitlist;
 using VenueFlow.Infrastructure.Persistence;
 
 namespace VenueFlow.Tests.Persistence;
@@ -470,9 +471,9 @@ public sealed class SchemaIntegrityTests : IDisposable
     }
 
     [Fact]
-    public void Latest_migration_adds_venue_policies_with_venue_bound_passages_and_vectors()
+    public void Policy_migration_adds_venue_policies_with_venue_bound_passages_and_vectors()
     {
-        Assert.Equal("20261211145642_VenuePoliciesAndChunkEmbeddings", _db.Database.GetMigrations().Last());
+        Assert.Contains("20261211145642_VenuePoliciesAndChunkEmbeddings", _db.Database.GetMigrations());
 
         Assert.Equal(("venue_policies", "pk_venue_policies"), TableAndKey<VenuePolicy>());
         Assert.Equal(("venue_policy_versions", "pk_venue_policy_versions"), TableAndKey<VenuePolicyVersion>());
@@ -493,6 +494,40 @@ public sealed class SchemaIntegrityTests : IDisposable
         Assert.Equal(["ChunkId", "VenueId"], Assert.Single(embedding.GetForeignKeys()).Properties.Select(property => property.Name));
         Assert.Equal("real[]", embedding.FindProperty(nameof(PolicyChunkEmbedding.Vector))!.GetColumnType());
         Assert.Contains("ck_policy_chunk_embeddings_dimensions", embedding.GetCheckConstraints().Select(check => check.Name));
+    }
+
+    [Fact]
+    public void Latest_migration_adds_waitlist_entries_and_offers_with_one_live_place_and_one_pending_offer()
+    {
+        Assert.Equal("20261211193552_WaitlistEntriesAndOffers", _db.Database.GetMigrations().Last());
+        Assert.Equal(("waitlist_entries", "pk_waitlist_entries"), TableAndKey<WaitlistEntry>());
+        Assert.Equal(("waitlist_offers", "pk_waitlist_offers"), TableAndKey<WaitlistOffer>());
+
+        var entry = Model.FindEntityType(typeof(WaitlistEntry))!;
+        var offer = Model.FindEntityType(typeof(WaitlistOffer))!;
+        Assert.All(entry.GetForeignKeys().Concat(offer.GetForeignKeys()), key => Assert.Equal(DeleteBehavior.Restrict, key.DeleteBehavior));
+
+        var live = entry.GetIndexes().Single(index => index.GetDatabaseName() == "ux_waitlist_entries_live_slot_id_guest_id");
+        Assert.True(live.IsUnique);
+        Assert.Equal("status IN ('Waiting', 'Offered')", live.GetFilter());
+        Assert.True(entry.GetIndexes().Single(index => index.GetDatabaseName() == "ux_waitlist_entries_guest_id_idempotency_key").IsUnique);
+        var queue = entry.GetIndexes().Single(index => index.GetDatabaseName() == "ix_waitlist_entries_waiting_queue");
+        Assert.Equal(["SlotId", "JoinedAtUtc", "Id"], queue.Properties.Select(property => property.Name));
+
+        var pending = offer.GetIndexes().Single(index => index.GetDatabaseName() == "ux_waitlist_offers_pending_entry_id");
+        Assert.Equal((true, "status = 'Pending'"), (pending.IsUnique, pending.GetFilter()));
+        Assert.True(offer.GetIndexes().Single(index => index.GetDatabaseName() == "ux_waitlist_offers_hold_id").IsUnique);
+
+        Assert.Equal(
+            $"status IN ({string.Join(", ", Enum.GetNames<WaitlistEntryStatus>().Select(name => $"'{name}'"))})",
+            Assert.Single(entry.GetCheckConstraints(), check => check.Name == "ck_waitlist_entries_status").Sql);
+        Assert.Equal(
+            $"status IN ({string.Join(", ", Enum.GetNames<WaitlistOfferStatus>().Select(name => $"'{name}'"))})",
+            Assert.Single(offer.GetCheckConstraints(), check => check.Name == "ck_waitlist_offers_status").Sql);
+
+        var snapshot = _db.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+        Assert.NotNull(snapshot.FindEntityType(typeof(WaitlistEntry).FullName!));
+        Assert.NotNull(snapshot.FindEntityType(typeof(WaitlistOffer).FullName!));
     }
 
     private (string? Table, string? Key) TableAndKey<T>()

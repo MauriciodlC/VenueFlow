@@ -14,7 +14,7 @@ internal sealed class HoldConfiguration : IEntityTypeConfiguration<Hold>
     {
         builder.ToTable("holds", table =>
         {
-            table.HasCheckConstraint("ck_holds_status", "status IN ('Active', 'Confirmed', 'Expired')");
+            table.HasCheckConstraint("ck_holds_status", "status IN ('Active', 'Confirmed', 'Expired', 'Released')");
             table.HasCheckConstraint("ck_holds_quantity", $"quantity BETWEEN 1 AND {Room.MaxCapacity}");
             table.HasCheckConstraint("ck_holds_expiry", "expires_at_utc > created_at_utc");
             table.HasCheckConstraint("ck_holds_closed", "(status = 'Active') = (closed_at_utc IS NULL)");

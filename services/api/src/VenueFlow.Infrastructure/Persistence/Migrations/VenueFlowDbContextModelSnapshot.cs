@@ -387,7 +387,7 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_holds_quantity", "quantity BETWEEN 1 AND 1000");
 
-                            t.HasCheckConstraint("ck_holds_status", "status IN ('Active', 'Confirmed', 'Expired')");
+                            t.HasCheckConstraint("ck_holds_status", "status IN ('Active', 'Confirmed', 'Expired', 'Released')");
                         });
                 });
 
@@ -1293,6 +1293,162 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VenueFlow.Domain.Waitlist.WaitlistEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at_utc");
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<DateTimeOffset>("JoinedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at_utc");
+
+                    b.Property<int>("PartySize")
+                        .HasColumnType("integer")
+                        .HasColumnName("party_size");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_id");
+
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_waitlist_entries");
+
+                    b.HasIndex("QuoteId")
+                        .HasDatabaseName("ix_waitlist_entries_quote_id");
+
+                    b.HasIndex("GuestId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_waitlist_entries_guest_id_idempotency_key");
+
+                    b.HasIndex("SlotId", "GuestId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_waitlist_entries_live_slot_id_guest_id")
+                        .HasFilter("status IN ('Waiting', 'Offered')");
+
+                    b.HasIndex("SlotId", "JoinedAtUtc", "Id")
+                        .HasDatabaseName("ix_waitlist_entries_waiting_queue")
+                        .HasFilter("status = 'Waiting'");
+
+                    b.ToTable("waitlist_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_waitlist_entries_closed", "(status IN ('Waiting', 'Offered')) = (closed_at_utc IS NULL)");
+
+                            t.HasCheckConstraint("ck_waitlist_entries_idempotency_key", "char_length(idempotency_key) BETWEEN 8 AND 128");
+
+                            t.HasCheckConstraint("ck_waitlist_entries_party_size", "party_size BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("ck_waitlist_entries_status", "status IN ('Waiting', 'Offered', 'Booked', 'Declined', 'Lapsed')");
+                        });
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Waitlist.WaitlistOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTimeOffset?>("DecidedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at_utc");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entry_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<Guid>("HoldId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hold_id");
+
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_waitlist_offers");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_waitlist_offers_booking_id")
+                        .HasFilter("booking_id IS NOT NULL");
+
+                    b.HasIndex("EntryId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_waitlist_offers_pending_entry_id")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("ix_waitlist_offers_pending_expires_at_utc")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("GuestId")
+                        .HasDatabaseName("ix_waitlist_offers_guest_id");
+
+                    b.HasIndex("HoldId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_waitlist_offers_hold_id");
+
+                    b.HasIndex("SlotId")
+                        .HasDatabaseName("ix_waitlist_offers_slot_id");
+
+                    b.ToTable("waitlist_offers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_waitlist_offers_booking", "(status = 'Accepted') = (booking_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_waitlist_offers_decided", "(status = 'Pending') = (decided_at_utc IS NULL)");
+
+                            t.HasCheckConstraint("ck_waitlist_offers_expiry", "expires_at_utc > created_at_utc");
+
+                            t.HasCheckConstraint("ck_waitlist_offers_status", "status IN ('Pending', 'Accepted', 'Declined', 'Expired')");
+                        });
+                });
+
             modelBuilder.Entity("VenueFlow.Domain.Bookings.Booking", b =>
                 {
                     b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
@@ -1563,6 +1719,67 @@ namespace VenueFlow.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_venues_users_host_id");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Waitlist.WaitlistEntry", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_entries_users_guest_id");
+
+                    b.HasOne("VenueFlow.Domain.Pricing.QuoteSnapshot", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_entries_quote_snapshots_quote_id");
+
+                    b.HasOne("VenueFlow.Domain.Inventory.InventorySlot", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_entries_inventory_slots_slot_id");
+                });
+
+            modelBuilder.Entity("VenueFlow.Domain.Waitlist.WaitlistOffer", b =>
+                {
+                    b.HasOne("VenueFlow.Domain.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_waitlist_offers_bookings_booking_id");
+
+                    b.HasOne("VenueFlow.Domain.Waitlist.WaitlistEntry", null)
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_offers_waitlist_entries_entry_id");
+
+                    b.HasOne("VenueFlow.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("GuestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_offers_users_guest_id");
+
+                    b.HasOne("VenueFlow.Domain.Bookings.Hold", null)
+                        .WithMany()
+                        .HasForeignKey("HoldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_offers_holds_hold_id");
+
+                    b.HasOne("VenueFlow.Domain.Inventory.InventorySlot", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waitlist_offers_inventory_slots_slot_id");
                 });
 
             modelBuilder.Entity("VenueFlow.Domain.Inventory.RoomSchedule", b =>

@@ -28,6 +28,12 @@ internal static class ApiProblems
         "check_in_not_open",
         "check_in_closed",
         "stale_version",
+        "seats_available",
+        "waitlist_already_joined",
+        "hold_is_waitlist_offer",
+        "waitlist_offer_expired",
+        "waitlist_offer_accepted",
+        "waitlist_offer_declined",
     };
 
     // Problems with the request's headers rather than its body.
@@ -44,6 +50,8 @@ internal static class ApiProblems
         "quote_not_found",
         "hold_not_found",
         "booking_not_found",
+        "waitlist_entry_not_found",
+        "waitlist_offer_not_found",
     };
 
     public static IResult Problem(int status, string code, string detail) =>

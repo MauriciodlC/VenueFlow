@@ -37,7 +37,7 @@ public sealed record CheckInOutcome(Booking Booking, DateTimeOffset CheckedInAtU
 /// Errors are <see cref="DomainException"/>s with stable codes; codes ending in
 /// <c>_not_found</c> mean the caller may not know the resource exists.
 /// </summary>
-public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock)
+public sealed partial class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web);
 
@@ -121,6 +121,12 @@ public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock
         var seen = await db.Holds.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == holdId && item.GuestId == guestId, cancellationToken)
             ?? throw new DomainException("hold_not_found", "No hold with that id.");
+        if (await db.WaitlistOffers.AnyAsync(offer => offer.HoldId == holdId, cancellationToken))
+        {
+            // Its seats belong to a waitlist offer, which must change in the same step.
+            throw new DomainException("hold_is_waitlist_offer", "This hold belongs to a waitlist offer. Accept the offer instead.");
+        }
+
         var quote = await db.QuoteSnapshots.AsNoTracking().SingleAsync(item => item.Id == seen.QuoteId, cancellationToken);
 
         try
@@ -141,29 +147,7 @@ public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock
                     var booking = Booking.Confirm(Guid.CreateVersion7(), hold, quote, Booking.NewConfirmationCode(), key, now);
                     db.Bookings.Add(booking);
                     db.BookingStatusChanges.Add(BookingStatusChange.ForConfirmation(booking));
-                    db.OutboxEvents.Add(OutboxEvent.Create(
-                        Guid.CreateVersion7(),
-                        OutboxEvent.BookingConfirmed,
-                        "booking",
-                        booking.Id,
-                        JsonSerializer.Serialize(
-                            new
-                            {
-                                bookingId = booking.Id,
-                                confirmationCode = booking.ConfirmationCode,
-                                guestId = booking.GuestId,
-                                holdId = booking.HoldId,
-                                quoteId = booking.QuoteId,
-                                venueId = quote.VenueId,
-                                roomId = quote.RoomId,
-                                slotStartUtc = quote.SlotStartUtc,
-                                slotEndUtc = quote.SlotEndUtc,
-                                quantity = booking.Quantity,
-                                currency = booking.Currency,
-                                totalMinor = booking.TotalMinor,
-                            },
-                            PayloadJson),
-                        now));
+                    db.OutboxEvents.Add(BookingConfirmedEvent(booking, quote, now));
                     slot.RecordChange();
                     await db.SaveChangesAsync(cancellationToken);
                     return new BookingOutcome(booking, Replayed: false);
@@ -267,6 +251,9 @@ public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock
                         cancellation.CancelledAtUtc));
                     slot.RecordChange();
                     await db.SaveChangesAsync(cancellationToken);
+
+                    // The freed seats go to the waitlist before anyone else can hold them.
+                    await PromoteWaitlistAsync(slot, now, cancellationToken);
                     return new CancellationOutcome(booking, cancellation, Replayed: false);
                 },
                 cancellationToken);
@@ -345,6 +332,31 @@ public sealed class BookingCoordinator(VenueFlowDbContext db, TimeProvider clock
                 ?? throw new InvalidOperationException("Check-in conflicted but none was found.", error);
         }
     }
+
+    private static OutboxEvent BookingConfirmedEvent(Booking booking, QuoteSnapshot quote, DateTimeOffset now) =>
+        OutboxEvent.Create(
+            Guid.CreateVersion7(),
+            OutboxEvent.BookingConfirmed,
+            "booking",
+            booking.Id,
+            JsonSerializer.Serialize(
+                new
+                {
+                    bookingId = booking.Id,
+                    confirmationCode = booking.ConfirmationCode,
+                    guestId = booking.GuestId,
+                    holdId = booking.HoldId,
+                    quoteId = booking.QuoteId,
+                    venueId = quote.VenueId,
+                    roomId = quote.RoomId,
+                    slotStartUtc = quote.SlotStartUtc,
+                    slotEndUtc = quote.SlotEndUtc,
+                    quantity = booking.Quantity,
+                    currency = booking.Currency,
+                    totalMinor = booking.TotalMinor,
+                },
+                PayloadJson),
+            now);
 
     /// <summary>The earlier check-in of a booking, if it has one (later statuses such as completed keep it).</summary>
     private async Task<CheckInOutcome?> FindCheckInReplayAsync(Guid bookingId, CancellationToken cancellationToken)

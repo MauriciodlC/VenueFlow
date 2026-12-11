@@ -20,6 +20,9 @@ public sealed class OutboxEvent
 
     public const string BookingCheckedIn = "booking.checked_in";
 
+    /// <summary>Freed seats were offered to a waitlist entry and are held for it.</summary>
+    public const string WaitlistOfferMade = "waitlist.offer_made";
+
     private OutboxEvent()
     {
         // Used by EF Core.

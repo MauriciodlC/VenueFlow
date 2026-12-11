@@ -3,11 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 namespace VenueFlow.Infrastructure.Operations;
 
 /// <summary>What one operations pass did.</summary>
-public sealed record OperationsPassResult(int HoldsExpired, int OutboxDispatched, int OutboxRetrying, int OutboxFailed);
+public sealed record OperationsPassResult(int HoldsExpired, int OutboxDispatched, int OutboxRetrying, int OutboxFailed, int WaitlistOffersMade = 0);
 
 /// <summary>
 /// One pass of the background work: sweep expired holds batch by batch until
-/// none are left, then relay due outbox events until a batch comes back short
+/// none are left, settle the waitlists that have expired offers or free
+/// seats, then relay due outbox events until a batch comes back short
 /// or <see cref="OperationsOptions.MaxOutboxBatchesPerPass"/> is reached. Each
 /// batch uses a fresh scope (its own <c>DbContext</c> and transaction).
 /// </summary>
@@ -30,6 +31,12 @@ public sealed class OperationsPass(IServiceScopeFactory scopes, OperationsOption
             }
         }
 
+        int offersMade;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            offersMade = await scope.ServiceProvider.GetRequiredService<WaitlistSweeper>().SweepAsync(cancellationToken);
+        }
+
         int dispatched = 0, retrying = 0, failed = 0;
         for (var batch = 0; batch < options.MaxOutboxBatchesPerPass; batch++)
         {
@@ -44,13 +51,13 @@ public sealed class OperationsPass(IServiceScopeFactory scopes, OperationsOption
             }
         }
 
-        return new OperationsPassResult(expired, dispatched, retrying, failed);
+        return new OperationsPassResult(expired, dispatched, retrying, failed, offersMade);
     }
 }
 
 public static class OperationsServiceCollectionExtensions
 {
-    /// <summary>Registers the sweep, the relay and the default (logging) publisher.</summary>
+    /// <summary>Registers the sweeps, the relay and the default (logging) publisher.</summary>
     public static IServiceCollection AddOperations(this IServiceCollection services, OperationsOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -58,6 +65,7 @@ public static class OperationsServiceCollectionExtensions
         services.AddSingleton(options);
         services.AddSingleton<IOutboxPublisher, LoggingOutboxPublisher>();
         services.AddScoped<HoldExpirySweeper>();
+        services.AddScoped<WaitlistSweeper>();
         services.AddScoped<OutboxRelay>();
         services.AddSingleton<OperationsPass>();
         return services;

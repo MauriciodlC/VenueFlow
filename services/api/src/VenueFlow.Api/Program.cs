@@ -159,8 +159,9 @@ if (args.Contains("ops-once", StringComparer.Ordinal))
 {
     var pass = await app.Services.GetRequiredService<OperationsPass>().RunAsync(CancellationToken.None);
     app.Logger.LogInformation(
-        "Operations pass finished: {HoldsExpired} hold(s) expired, {Dispatched} outbox event(s) published, {Retrying} to retry, {Failed} parked.",
+        "Operations pass finished: {HoldsExpired} hold(s) expired, {OffersMade} waitlist offer(s) made, {Dispatched} outbox event(s) published, {Retrying} to retry, {Failed} parked.",
         pass.HoldsExpired,
+        pass.WaitlistOffersMade,
         pass.OutboxDispatched,
         pass.OutboxRetrying,
         pass.OutboxFailed);
@@ -219,6 +220,7 @@ app.MapSearchIntentEndpoints();
 app.MapPolicyEndpoints();
 app.MapQuoteEndpoints();
 app.MapBookingEndpoints();
+app.MapWaitlistEndpoints();
 app.MapHostBookingEndpoints();
 
 await app.RunAsync();

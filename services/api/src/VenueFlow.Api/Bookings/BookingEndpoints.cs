@@ -342,7 +342,7 @@ internal static class BookingEndpoints
         return Results.Ok(changes.Select(change => BookingWire.ToResponse(change, guestId)).ToList());
     }
 
-    private static string IdempotencyKey(HttpContext http) =>
+    internal static string IdempotencyKey(HttpContext http) =>
         http.Request.Headers.TryGetValue(IdempotencyKeys.HeaderName, out var values) && values.Count == 1
             ? values[0] ?? string.Empty
             : string.Empty;
@@ -355,7 +355,7 @@ internal static class BookingEndpoints
         return BookingWire.ToResponse(hold, await QuoteAsync(db, hold.QuoteId, cancellationToken), bookingId, now);
     }
 
-    private static async Task<QuoteResponse> QuoteAsync(VenueFlowDbContext db, Guid quoteId, CancellationToken cancellationToken)
+    internal static async Task<QuoteResponse> QuoteAsync(VenueFlowDbContext db, Guid quoteId, CancellationToken cancellationToken)
     {
         var found = await (
                 from quote in db.QuoteSnapshots.AsNoTracking()
