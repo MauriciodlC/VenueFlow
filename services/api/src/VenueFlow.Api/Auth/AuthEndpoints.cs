@@ -24,12 +24,14 @@ internal static class AuthEndpoints
         auth.MapPost("/login", LoginAsync)
             .WithName("Login")
             .WithSummary("Sign in with email and password; sets the session cookie")
+            .AllowAnonymous()
             .Produces<SessionUser>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         auth.MapPost("/logout", (Delegate)LogoutAsync)
             .WithName("Logout")
             .WithSummary("End the session")
+            .AllowAnonymous()
             .Produces(StatusCodes.Status204NoContent);
 
         auth.MapGet("/me", (HttpContext http) =>

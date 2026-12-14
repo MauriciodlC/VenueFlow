@@ -80,7 +80,7 @@ flowchart LR
 | Week 4 | **Cancellations & host operations** — Add cancellation windows and simulated refunds, add host dashboard for upcoming bookings and check-ins | ✅ Done |
 | Week 5 | **AI search & staging** — Parse search intent into validated, editable filters, add hold-expiry cleanup and outbox relay, deploy staging with HTTPS and secrets | ✅ Done |
 | Week 6 | **Policy Q&A & waitlists** — Add versioned venue policy chunks and embeddings, add waitlist entries and expiring offers, add Vue waitlist opt-in and offer screens | ✅ Done |
-| Week 7 | **Security, load testing & release** — Audit role policies and resource checks, run concurrent booking and input security scans, add release acceptance checklist and changelog, ship demo with synthetic slots and monitoring | Planned |
+| Week 7 | **Security, load testing & release** — Audit role policies and resource checks, run concurrent booking and input security scans, add release acceptance checklist and changelog, ship demo with synthetic slots and monitoring | ✅ Done |
 
 ## Getting started
 
@@ -102,3 +102,5 @@ Details, demo data and tests: [docs/setup/getting-started.md](docs/setup/getting
 - [Capacity invariants](docs/domain/capacity-invariants.md)
 - [ADR 0001: Vue + .NET modular monolith](docs/adr/0001-vue-dotnet-modular-monolith.md)
 - [Staging: rollout, smoke test, rollback and data reset](docs/ops/staging.md)
+- [Release acceptance checklist](docs/release/acceptance-checklist.md) and [v1 API freeze](docs/release/api-freeze.md)
+- [Changelog](CHANGELOG.md)

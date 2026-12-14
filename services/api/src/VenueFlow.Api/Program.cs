@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -40,6 +41,10 @@ var trustedProxyHops = DeploymentSettings.TrustedProxyHops(builder.Configuration
 builder.Services.AddVenueFlowPersistence(postgres);
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+// A body that can't be read as the endpoint's request type is a plain 400
+// problem in every environment: no exception, stack trace or parser message
+// (which can quote the caller's input) in the response, Development included.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Session cookie for the Vue app (same origin through the Vite proxy). API
@@ -56,6 +61,9 @@ builder.Services
             : CookieSecurePolicy.Always;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+        // The cookie carries the role it was issued with; every request checks
+        // the account still exists with that role (else the session ends).
+        options.Events.OnValidatePrincipal = SessionValidation.ValidateAsync;
         options.Events.OnRedirectToLogin = context =>
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -81,6 +89,10 @@ builder.Services.AddPolicyAssistant(searchIntent);
 // Background work (section Operations): hold-expiry sweep and outbox relay.
 // IntervalSeconds 0 turns the timer off; `dotnet run -- ops-once` runs one pass.
 var operations = builder.Configuration.GetSection("Operations").Get<OperationsOptions>() ?? new OperationsOptions();
+// Alert thresholds for GET /api/admin/operations/status (section Monitoring).
+var monitoring = builder.Configuration.GetSection("Monitoring").Get<MonitoringOptions>() ?? new MonitoringOptions();
+monitoring.Validate();
+builder.Services.AddSingleton(monitoring);
 builder.Services.AddOperations(operations);
 if (operations.IntervalSeconds > 0 && !args.Any(arg => arg is "seed" or "ops-once" or "migrate"))
 {
@@ -171,7 +183,7 @@ if (args.Contains("ops-once", StringComparer.Ordinal))
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 if (trustedProxyHops > 0)
@@ -188,6 +200,12 @@ if (trustedProxyHops > 0)
         });
 }
 
+// Every answer is JSON (or empty); browsers must not sniff it into HTML.
+app.Use((context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    return next(context);
+});
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -198,17 +216,18 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
     Predicate = _ => false,
     ResponseWriter = HealthResponse.WriteAsync,
-});
+}).AllowAnonymous();
 
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains(HealthTags.Ready),
     ResponseWriter = HealthResponse.WriteAsync,
-});
+}).AllowAnonymous();
 
-app.MapGet("/api/info", () => new ServiceInfo("venueflow-api", ServiceInfo.CurrentVersion))
+app.MapGet("/api/info", () => new ServiceInfo("venueflow-api", ServiceInfo.CurrentVersion, ServiceInfo.CurrentApiContract))
     .WithName("GetServiceInfo")
     .WithSummary("Service name and version")
+    .AllowAnonymous()
     .Produces<ServiceInfo>();
 
 app.MapAuthEndpoints();
@@ -222,14 +241,35 @@ app.MapQuoteEndpoints();
 app.MapBookingEndpoints();
 app.MapWaitlistEndpoints();
 app.MapHostBookingEndpoints();
+app.MapOperationsStatusEndpoints();
 
 await app.RunAsync();
 
-/// <summary>Basic service metadata used by the web client and smoke checks.</summary>
-public sealed record ServiceInfo(string Name, string Version)
+/// <summary>
+/// Basic service metadata used by the web client and smoke checks.
+/// <c>Version</c> is the release (semantic version, pre-release suffix kept);
+/// <c>ApiContract</c> names the frozen HTTP contract the build serves
+/// (<c>docs/release/openapi-v1.json</c>).
+/// </summary>
+public sealed record ServiceInfo(string Name, string Version, string ApiContract)
 {
-    public static string CurrentVersion { get; } =
-        typeof(ServiceInfo).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    public const string CurrentApiContract = "v1";
+
+    public static string CurrentVersion { get; } = ReadVersion();
+
+    private static string ReadVersion()
+    {
+        var informational = typeof(ServiceInfo).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (string.IsNullOrWhiteSpace(informational))
+        {
+            return typeof(ServiceInfo).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        }
+
+        // Build metadata ("+<commit>") is not part of the release version.
+        var plus = informational.IndexOf('+', StringComparison.Ordinal);
+        return plus < 0 ? informational : informational[..plus];
+    }
 }
 
 public partial class Program;

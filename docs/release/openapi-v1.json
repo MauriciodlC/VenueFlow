@@ -1,0 +1,5305 @@
+{
+  "components": {
+    "schemas": {
+      "AvailableSlotResponse": {
+        "properties": {
+          "endUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hourlyRateMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "localEnd": {
+            "type": "string"
+          },
+          "localStart": {
+            "type": "string"
+          },
+          "priceLabel": {
+            "type": "string"
+          },
+          "seatsLeft": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "utcOffset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "localStart",
+          "localEnd",
+          "startUtc",
+          "endUtc",
+          "utcOffset",
+          "seatsLeft",
+          "priceLabel",
+          "hourlyRateMinor"
+        ],
+        "type": "object"
+      },
+      "BookingResponse": {
+        "properties": {
+          "confirmationCode": {
+            "type": "string"
+          },
+          "confirmedAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "holdId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteResponse"
+          },
+          "status": {
+            "type": "string"
+          },
+          "totalMinor": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "confirmationCode",
+          "status",
+          "holdId",
+          "quantity",
+          "currency",
+          "totalMinor",
+          "confirmedAtUtc",
+          "quote"
+        ],
+        "type": "object"
+      },
+      "BookingStatusChangeResponse": {
+        "properties": {
+          "byGuest": {
+            "type": "boolean"
+          },
+          "fromStatus": {
+            "nullable": true,
+            "type": "string"
+          },
+          "occurredAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "toStatus": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "fromStatus",
+          "toStatus",
+          "reason",
+          "byGuest",
+          "occurredAtUtc"
+        ],
+        "type": "object"
+      },
+      "CancelBookingRequest": {
+        "nullable": true,
+        "properties": {
+          "expectedRefundMinor": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expectedRefundMinor"
+        ],
+        "type": "object"
+      },
+      "CancellationPreviewResponse": {
+        "properties": {
+          "bookingId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "bookingStatus": {
+            "type": "string"
+          },
+          "cancellable": {
+            "type": "boolean"
+          },
+          "refusalCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "serverNowUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slotStartUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/CancellationTermsResponse"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/CancellationWindowResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bookingId",
+          "bookingStatus",
+          "slotStartUtc",
+          "serverNowUtc",
+          "cancellable",
+          "refusalCode",
+          "terms",
+          "windows"
+        ],
+        "type": "object"
+      },
+      "CancellationResponse": {
+        "properties": {
+          "bookingId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "bookingStatus": {
+            "type": "string"
+          },
+          "cancelledAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "refundStatus": {
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/CancellationTermsResponse2"
+          }
+        },
+        "required": [
+          "id",
+          "bookingId",
+          "bookingStatus",
+          "cancelledAtUtc",
+          "refundStatus",
+          "terms"
+        ],
+        "type": "object"
+      },
+      "CancellationTermsResponse": {
+        "nullable": true,
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "feeMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "noticeMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "refundBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "refundMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "windowCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policyVersion",
+          "windowCode",
+          "noticeMinutes",
+          "refundBasisPoints",
+          "currency",
+          "totalMinor",
+          "refundMinor",
+          "feeMinor"
+        ],
+        "type": "object"
+      },
+      "CancellationTermsResponse2": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "feeMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "noticeMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "refundBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "refundMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "windowCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policyVersion",
+          "windowCode",
+          "noticeMinutes",
+          "refundBasisPoints",
+          "currency",
+          "totalMinor",
+          "refundMinor",
+          "feeMinor"
+        ],
+        "type": "object"
+      },
+      "CancellationWindowResponse": {
+        "properties": {
+          "cancelByUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "minimumNoticeMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "refundBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "minimumNoticeMinutes",
+          "refundBasisPoints",
+          "cancelByUtc"
+        ],
+        "type": "object"
+      },
+      "ConfirmBookingRequest": {
+        "properties": {
+          "holdId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "holdId"
+        ],
+        "type": "object"
+      },
+      "CreateHoldRequest": {
+        "properties": {
+          "quoteId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quoteId"
+        ],
+        "type": "object"
+      },
+      "CreateVenueDraftRequest": {
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "timeZoneId": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timeZoneId"
+        ],
+        "type": "object"
+      },
+      "GuestBookingSummaryResponse": {
+        "properties": {
+          "confirmationCode": {
+            "type": "string"
+          },
+          "confirmedAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roomName": {
+            "type": "string"
+          },
+          "slotEndUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slotStartUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "totalMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "venueName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "confirmationCode",
+          "status",
+          "venueId",
+          "venueName",
+          "roomName",
+          "timeZoneId",
+          "slotStartUtc",
+          "slotEndUtc",
+          "quantity",
+          "currency",
+          "currencyExponent",
+          "totalMinor",
+          "confirmedAtUtc"
+        ],
+        "type": "object"
+      },
+      "HoldResponse": {
+        "properties": {
+          "bookingId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/QuoteResponse"
+          },
+          "serverNowUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "quantity",
+          "createdAtUtc",
+          "expiresAtUtc",
+          "serverNowUtc",
+          "bookingId",
+          "quote"
+        ],
+        "type": "object"
+      },
+      "HostBookingBoardResponse": {
+        "properties": {
+          "bookings": {
+            "items": {
+              "$ref": "#/components/schemas/HostBookingItemResponse"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "serverNowUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/HostBookingSummaryResponse"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "venueName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "venueId",
+          "venueName",
+          "timeZoneId",
+          "from",
+          "to",
+          "serverNowUtc",
+          "summary",
+          "bookings"
+        ],
+        "type": "object"
+      },
+      "HostBookingItemResponse": {
+        "properties": {
+          "bookingId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "canCheckIn": {
+            "type": "boolean"
+          },
+          "checkInOpensAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "checkInRefusal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "checkedInAtUtc": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "confirmationCode": {
+            "type": "string"
+          },
+          "guestName": {
+            "type": "string"
+          },
+          "localDate": {
+            "type": "string"
+          },
+          "localEnd": {
+            "type": "string"
+          },
+          "localStart": {
+            "type": "string"
+          },
+          "partySize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roomId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roomName": {
+            "type": "string"
+          },
+          "slotEndUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slotStartUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "utcOffset": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookingId",
+          "confirmationCode",
+          "guestName",
+          "partySize",
+          "roomId",
+          "roomName",
+          "slotStartUtc",
+          "slotEndUtc",
+          "localDate",
+          "localStart",
+          "localEnd",
+          "utcOffset",
+          "status",
+          "version",
+          "checkInOpensAtUtc",
+          "canCheckIn",
+          "checkInRefusal",
+          "checkedInAtUtc"
+        ],
+        "type": "object"
+      },
+      "HostBookingSummaryResponse": {
+        "properties": {
+          "awaitingCheckIn": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bookings": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "cancelled": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "checkedIn": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "guestsExpected": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookings",
+          "guestsExpected",
+          "awaitingCheckIn",
+          "checkedIn",
+          "cancelled"
+        ],
+        "type": "object"
+      },
+      "HostCheckInResponse": {
+        "properties": {
+          "bookingId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "checkedInAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bookingId",
+          "status",
+          "version",
+          "checkedInAtUtc"
+        ],
+        "type": "object"
+      },
+      "HostRoomResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "exceptionCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ruleCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "scheduleRevision": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "capacity",
+          "ruleCount",
+          "exceptionCount",
+          "scheduleRevision"
+        ],
+        "type": "object"
+      },
+      "IntentDateResolutionResponse": {
+        "nullable": true,
+        "properties": {
+          "input": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "input",
+          "value",
+          "today",
+          "timeZone",
+          "rule"
+        ],
+        "type": "object"
+      },
+      "IntentFiltersResponse": {
+        "properties": {
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "date": {
+            "nullable": true,
+            "type": "string"
+          },
+          "guests": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "city",
+          "date",
+          "guests"
+        ],
+        "type": "object"
+      },
+      "IntentModelResponse": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "promptHash": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "promptVersion",
+          "promptHash"
+        ],
+        "type": "object"
+      },
+      "IntentNoteResponse": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "JoinWaitlistRequest": {
+        "properties": {
+          "quoteId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quoteId"
+        ],
+        "type": "object"
+      },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "password": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "OpeningRuleRequest": {
+        "properties": {
+          "endLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "slotMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "weekday": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "startLocal",
+          "endLocal",
+          "slotMinutes"
+        ],
+        "type": "object"
+      },
+      "OpeningRuleResponse": {
+        "properties": {
+          "endLocal": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "slotMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startLocal": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "weekday",
+          "startLocal",
+          "endLocal",
+          "slotMinutes"
+        ],
+        "type": "object"
+      },
+      "OperationsAlertResponse": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "count",
+          "message"
+        ],
+        "type": "object"
+      },
+      "OperationsStatusResponse": {
+        "properties": {
+          "activeHolds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/OperationsAlertResponse"
+            },
+            "type": "array"
+          },
+          "checkedAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "oldestDueOutboxSeconds": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "outboxDue": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "outboxParked": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "outboxPending": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "outboxRetrying": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "overdueWaitlistOffers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pendingWaitlistOffers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "strandedHolds": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "checkedAtUtc",
+          "activeHolds",
+          "strandedHolds",
+          "pendingWaitlistOffers",
+          "overdueWaitlistOffers",
+          "outboxPending",
+          "outboxDue",
+          "outboxRetrying",
+          "outboxParked",
+          "oldestDueOutboxSeconds",
+          "alerts"
+        ],
+        "type": "object"
+      },
+      "ParseIntentRequest": {
+        "nullable": true,
+        "properties": {
+          "query": {
+            "nullable": true,
+            "type": "string"
+          },
+          "timeZone": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "timeZone"
+        ],
+        "type": "object"
+      },
+      "ParseIntentResponse": {
+        "properties": {
+          "dateResolution": {
+            "$ref": "#/components/schemas/IntentDateResolutionResponse"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/IntentFiltersResponse"
+          },
+          "model": {
+            "$ref": "#/components/schemas/IntentModelResponse"
+          },
+          "schemaVersion": {
+            "type": "string"
+          },
+          "unresolved": {
+            "items": {
+              "$ref": "#/components/schemas/IntentNoteResponse"
+            },
+            "type": "array"
+          },
+          "verifiedAvailability": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "filters",
+          "unresolved",
+          "dateResolution",
+          "verifiedAvailability",
+          "model"
+        ],
+        "type": "object"
+      },
+      "PolicyAnswerModelResponse": {
+        "nullable": true,
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "promptHash": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "promptVersion",
+          "promptHash"
+        ],
+        "type": "object"
+      },
+      "PolicyChunkResponse": {
+        "properties": {
+          "heading": {
+            "nullable": true,
+            "type": "string"
+          },
+          "length": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ordinal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "start": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ordinal",
+          "heading",
+          "start",
+          "length"
+        ],
+        "type": "object"
+      },
+      "PolicyListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PolicySummaryResponse"
+            },
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "kinds"
+        ],
+        "type": "object"
+      },
+      "PolicyQuestionRequest": {
+        "nullable": true,
+        "properties": {
+          "question": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "PolicyQuestionResponse": {
+        "properties": {
+          "answer": {
+            "nullable": true,
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "model": {
+            "$ref": "#/components/schemas/PolicyAnswerModelResponse"
+          },
+          "reason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/PolicyRetrievalResponse"
+          },
+          "schema": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/PolicySourceResponse"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema",
+          "status",
+          "reason",
+          "answer",
+          "citations",
+          "sources",
+          "retrieval",
+          "model"
+        ],
+        "type": "object"
+      },
+      "PolicyRetrievalResponse": {
+        "properties": {
+          "candidates": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "embeddingModel": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "usedVectors": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "method",
+          "embeddingModel",
+          "usedVectors",
+          "candidates"
+        ],
+        "type": "object"
+      },
+      "PolicySourceResponse": {
+        "properties": {
+          "cited": {
+            "type": "boolean"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "heading": {
+            "nullable": true,
+            "type": "string"
+          },
+          "keywordScore": {
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "length": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "matchedTerms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "policyTitle": {
+            "type": "string"
+          },
+          "similarity": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "sourceId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "start": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sourceId",
+          "kind",
+          "policyTitle",
+          "version",
+          "heading",
+          "excerpt",
+          "start",
+          "length",
+          "matchedTerms",
+          "keywordScore",
+          "similarity",
+          "cited"
+        ],
+        "type": "object"
+      },
+      "PolicySummaryResponse": {
+        "properties": {
+          "currentVersion": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "currentVersion",
+          "title",
+          "updatedAtUtc"
+        ],
+        "type": "object"
+      },
+      "PolicyVersionResponse": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "chunkerVersion": {
+            "type": "string"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyChunkResponse"
+            },
+            "type": "array"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "createdAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "title",
+          "body",
+          "contentSha256",
+          "chunkerVersion",
+          "createdAtUtc",
+          "chunks"
+        ],
+        "type": "object"
+      },
+      "PolicyVersionSummaryResponse": {
+        "properties": {
+          "chunks": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "createdAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "title",
+          "contentSha256",
+          "createdAtUtc",
+          "chunks"
+        ],
+        "type": "object"
+      },
+      "PriceBreakdownResponse": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "hourlyRateMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "partySize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pricingRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ruleLabel": {
+            "type": "string"
+          },
+          "serviceFeeBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "serviceFeeFixedMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "serviceFeeMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "slotMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "subtotalMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taxLabel": {
+            "type": "string"
+          },
+          "taxMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taxRateBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalMinor": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "currencyExponent",
+          "ruleLabel",
+          "hourlyRateMinor",
+          "slotMinutes",
+          "partySize",
+          "subtotalMinor",
+          "serviceFeeBasisPoints",
+          "serviceFeeFixedMinor",
+          "serviceFeeMinor",
+          "taxLabel",
+          "taxRateBasisPoints",
+          "taxMinor",
+          "totalMinor",
+          "pricingRevision"
+        ],
+        "type": "object"
+      },
+      "PriceRuleRequest": {
+        "properties": {
+          "endLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "hourlyRateMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "roomId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "startLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "roomId",
+          "weekdays",
+          "startLocal",
+          "endLocal",
+          "hourlyRateMinor"
+        ],
+        "type": "object"
+      },
+      "PriceRuleResponse": {
+        "properties": {
+          "endLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "hourlyRateMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roomId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "startLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "weekdays": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "label",
+          "roomId",
+          "weekdays",
+          "startLocal",
+          "endLocal",
+          "hourlyRateMinor"
+        ],
+        "type": "object"
+      },
+      "ProblemDetails": {
+        "properties": {
+          "detail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "instance": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "title": {
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PublicRoomResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "capacity"
+        ],
+        "type": "object"
+      },
+      "PublishPolicyRequest": {
+        "nullable": true,
+        "properties": {
+          "baseVersion": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "body": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseVersion",
+          "title",
+          "body"
+        ],
+        "type": "object"
+      },
+      "PublishPolicyResponse": {
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "embeddedChunks": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "embeddingModel": {
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicyVersionResponse"
+          }
+        },
+        "required": [
+          "created",
+          "policy",
+          "embeddingModel",
+          "embeddedChunks"
+        ],
+        "type": "object"
+      },
+      "QuoteRequest": {
+        "properties": {
+          "currency": {
+            "default": null,
+            "nullable": true,
+            "type": "string"
+          },
+          "partySize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roomId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "startUtc": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "venueId",
+          "roomId",
+          "startUtc",
+          "partySize"
+        ],
+        "type": "object"
+      },
+      "QuoteResponse": {
+        "properties": {
+          "createdAtUtc": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "expiresAtUtc": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceBreakdownResponse"
+          },
+          "roomId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roomName": {
+            "type": "string"
+          },
+          "slot": {
+            "$ref": "#/components/schemas/QuoteSlotResponse"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "venueName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "venueId",
+          "roomId",
+          "venueName",
+          "roomName",
+          "slot",
+          "price",
+          "createdAtUtc",
+          "expiresAtUtc"
+        ],
+        "type": "object"
+      },
+      "QuoteSlotResponse": {
+        "properties": {
+          "endUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "localDate": {
+            "type": "string"
+          },
+          "localEnd": {
+            "type": "string"
+          },
+          "localStart": {
+            "type": "string"
+          },
+          "startUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "utcOffset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "localDate",
+          "localStart",
+          "localEnd",
+          "startUtc",
+          "endUtc",
+          "utcOffset",
+          "timeZoneId"
+        ],
+        "type": "object"
+      },
+      "RoomAvailabilityResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roomId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/AvailableSlotResponse"
+            },
+            "type": "array"
+          },
+          "soldOutSlots": {
+            "items": {},
+            "type": "array"
+          }
+        },
+        "required": [
+          "roomId",
+          "name",
+          "capacity",
+          "slots",
+          "soldOutSlots"
+        ],
+        "type": "object"
+      },
+      "RoomRequest": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "capacity"
+        ],
+        "type": "object"
+      },
+      "RoomResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "capacity"
+        ],
+        "type": "object"
+      },
+      "RoomScheduleResponse": {
+        "properties": {
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleExceptionResponse"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roomCapacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roomId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roomName": {
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningRuleResponse"
+            },
+            "type": "array"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "venueId",
+          "roomId",
+          "roomName",
+          "roomCapacity",
+          "timeZoneId",
+          "revision",
+          "rules",
+          "exceptions"
+        ],
+        "type": "object"
+      },
+      "RoomSlotsResponse": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "roomId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedSlotResponse"
+            },
+            "type": "array"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/SlotResponse"
+            },
+            "type": "array"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "roomId",
+          "timeZoneId",
+          "from",
+          "to",
+          "slots",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "ScheduleExceptionRequest": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "date": {
+            "nullable": true,
+            "type": "string"
+          },
+          "endLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "nullable": true,
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "startLocal": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "startLocal",
+          "endLocal",
+          "kind",
+          "capacity",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ScheduleExceptionResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "endLocal": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "startLocal": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "startLocal",
+          "endLocal",
+          "kind",
+          "capacity",
+          "note"
+        ],
+        "type": "object"
+      },
+      "ServiceInfo": {
+        "properties": {
+          "apiContract": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "apiContract"
+        ],
+        "type": "object"
+      },
+      "SessionUser": {
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "role"
+        ],
+        "type": "object"
+      },
+      "SkippedSlotResponse": {
+        "properties": {
+          "localDate": {
+            "type": "string"
+          },
+          "localEnd": {
+            "type": "string"
+          },
+          "localStart": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "localDate",
+          "localStart",
+          "localEnd",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SlotResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "capacityLimited": {
+            "type": "boolean"
+          },
+          "endUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "localDate": {
+            "type": "string"
+          },
+          "localEnd": {
+            "type": "string"
+          },
+          "localStart": {
+            "type": "string"
+          },
+          "startUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "utcOffset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "localDate",
+          "localStart",
+          "localEnd",
+          "startUtc",
+          "endUtc",
+          "utcOffset",
+          "capacity",
+          "capacityLimited"
+        ],
+        "type": "object"
+      },
+      "UpdateRoomScheduleRequest": {
+        "properties": {
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleExceptionRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningRuleRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules",
+          "exceptions"
+        ],
+        "type": "object"
+      },
+      "UpdateVenueDraftRequest": {
+        "properties": {
+          "accessibilityNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "addressLine": {
+            "nullable": true,
+            "type": "string"
+          },
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "timeZoneId": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timeZoneId",
+          "description",
+          "city",
+          "addressLine",
+          "accessibilityNotes",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "UpdateVenuePricingRequest": {
+        "properties": {
+          "currency": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "serviceFeeBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "serviceFeeFixedMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taxLabel": {
+            "nullable": true,
+            "type": "string"
+          },
+          "taxRateBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "serviceFeeBasisPoints",
+          "serviceFeeFixedMinor",
+          "taxLabel",
+          "taxRateBasisPoints",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "VenueAvailabilityResponse": {
+        "properties": {
+          "currency": {
+            "nullable": true,
+            "type": "string"
+          },
+          "currencyExponent": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "guests": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomAvailabilityResponse"
+            },
+            "type": "array"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "venueId",
+          "timeZoneId",
+          "date",
+          "guests",
+          "currency",
+          "currencyExponent",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "VenueDetailResponse": {
+        "properties": {
+          "accessibilityNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "addressLine": {
+            "nullable": true,
+            "type": "string"
+          },
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "currency": {
+            "nullable": true,
+            "type": "string"
+          },
+          "currencyExponent": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRoomResponse"
+            },
+            "type": "array"
+          },
+          "timeZoneId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "addressLine",
+          "timeZoneId",
+          "description",
+          "accessibilityNotes",
+          "currency",
+          "currencyExponent",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "VenueDraftResponse": {
+        "properties": {
+          "accessibilityNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "addressLine": {
+            "nullable": true,
+            "type": "string"
+          },
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomResponse"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timeZoneId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timeZoneId",
+          "description",
+          "city",
+          "addressLine",
+          "accessibilityNotes",
+          "status",
+          "revision",
+          "rooms",
+          "missing"
+        ],
+        "type": "object"
+      },
+      "VenuePreviewResponse": {
+        "properties": {
+          "accessibilityNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "largestRoomCapacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "readyToSubmit": {
+            "type": "boolean"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomResponse"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timeZoneId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "city",
+          "timeZoneId",
+          "accessibilityNotes",
+          "largestRoomCapacity",
+          "rooms",
+          "status",
+          "readyToSubmit",
+          "missing"
+        ],
+        "type": "object"
+      },
+      "VenuePricingResponse": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "currencyExponent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PriceRuleResponse"
+            },
+            "type": "array"
+          },
+          "serviceFeeBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "serviceFeeFixedMinor": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "supportedCurrencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "taxLabel": {
+            "type": "string"
+          },
+          "taxRateBasisPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "venueId",
+          "currency",
+          "currencyExponent",
+          "serviceFeeBasisPoints",
+          "serviceFeeFixedMinor",
+          "taxLabel",
+          "taxRateBasisPoints",
+          "revision",
+          "rules",
+          "supportedCurrencies"
+        ],
+        "type": "object"
+      },
+      "VenueSearchResponse": {
+        "properties": {
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "date": {
+            "nullable": true,
+            "type": "string"
+          },
+          "guests": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VenueSummaryResponse2"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pageSize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalItems": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalItems",
+          "totalPages",
+          "city",
+          "date",
+          "guests"
+        ],
+        "type": "object"
+      },
+      "VenueSummaryResponse": {
+        "properties": {
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roomCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "status",
+          "roomCount",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "VenueSummaryResponse2": {
+        "properties": {
+          "accessibilityNotes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "availableSlotCount": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "city": {
+            "nullable": true,
+            "type": "string"
+          },
+          "currency": {
+            "nullable": true,
+            "type": "string"
+          },
+          "currencyExponent": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "fromHourlyRateMinor": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxRoomCapacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roomCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "timeZoneId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "timeZoneId",
+          "description",
+          "accessibilityNotes",
+          "roomCount",
+          "maxRoomCapacity",
+          "currency",
+          "currencyExponent",
+          "fromHourlyRateMinor",
+          "availableSlotCount"
+        ],
+        "type": "object"
+      },
+      "WaitlistEntryResponse": {
+        "properties": {
+          "closedAtUtc": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "joinedAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/WaitlistOfferResponse"
+          },
+          "partySize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "position": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "roomName": {
+            "type": "string"
+          },
+          "serverNowUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slotEndUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slotStartUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "venueId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "venueName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "position",
+          "partySize",
+          "joinedAtUtc",
+          "closedAtUtc",
+          "venueId",
+          "venueName",
+          "roomName",
+          "timeZoneId",
+          "slotStartUtc",
+          "slotEndUtc",
+          "offer",
+          "serverNowUtc"
+        ],
+        "type": "object"
+      },
+      "WaitlistOfferResponse": {
+        "nullable": true,
+        "properties": {
+          "bookingId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "holdId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "holdId",
+          "createdAtUtc",
+          "expiresAtUtc",
+          "bookingId"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "VenueFlow.Api | v1",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.1",
+  "paths": {
+    "/api/admin/operations/status": {
+      "get": {
+        "operationId": "GetOperationsStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationsStatusResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Background work state and alerts (admins only)",
+        "tags": [
+          "Operations"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "Login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUser"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Sign in with email and password; sets the session cookie",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "Logout",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "End the session",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "GetCurrentUser",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUser"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The signed-in user",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/bookings": {
+      "get": {
+        "operationId": "ListMyBookings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "when",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuestBookingSummaryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "The signed-in guest\u0027s bookings: when=upcoming (default; not yet ended, soonest first) or when=past (newest first); at most 100",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/bookings/confirm": {
+      "post": {
+        "operationId": "ConfirmBooking",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Confirm an active hold (Idempotency-Key header required)",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/bookings/{bookingId}": {
+      "get": {
+        "operationId": "GetBooking",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "One of the signed-in guest\u0027s bookings",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/bookings/{bookingId}/cancel": {
+      "post": {
+        "operationId": "CancelBooking",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Cancel a confirmed booking under the cancellation policy; repeating it returns the first cancellation",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/bookings/{bookingId}/cancellation": {
+      "get": {
+        "operationId": "GetBookingCancellation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "The stored cancellation of one of the guest\u0027s bookings",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/bookings/{bookingId}/cancellation-preview": {
+      "get": {
+        "operationId": "PreviewBookingCancellation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPreviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "The refund and fee cancelling now would give, with the policy\u0027s windows",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/bookings/{bookingId}/history": {
+      "get": {
+        "operationId": "GetBookingHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BookingStatusChangeResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "The booking\u0027s audited status changes, oldest first",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/holds": {
+      "post": {
+        "operationId": "CreateHold",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Hold a saved quote\u0027s seats for 10 minutes (Idempotency-Key header required)",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/holds/{holdId}": {
+      "get": {
+        "operationId": "GetHold",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "holdId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "One of the signed-in guest\u0027s holds, with the server\u0027s current time",
+        "tags": [
+          "Bookings"
+        ]
+      }
+    },
+    "/api/host/bookings/{bookingId}/check-in": {
+      "post": {
+        "operationId": "CheckInBooking",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookingId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostCheckInResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostCheckInResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Mark a confirmed booking\u0027s guests as arrived; repeating it returns the first check-in",
+        "tags": [
+          "Host bookings"
+        ]
+      }
+    },
+    "/api/host/venues": {
+      "get": {
+        "operationId": "ListHostVenues",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VenueSummaryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Venues owned by the signed-in host, any status",
+        "tags": [
+          "Host venues"
+        ]
+      },
+      "post": {
+        "operationId": "CreateVenueDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVenueDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueDraftResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Start a new venue draft",
+        "tags": [
+          "Host venues"
+        ]
+      }
+    },
+    "/api/host/venues/{id}": {
+      "get": {
+        "operationId": "GetVenueDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueDraftResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "One of the host\u0027s venues, with its ETag",
+        "tags": [
+          "Host venues"
+        ]
+      },
+      "put": {
+        "operationId": "UpdateVenueDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVenueDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueDraftResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "summary": "Replace a draft\u0027s details and rooms; requires If-Match",
+        "tags": [
+          "Host venues"
+        ]
+      }
+    },
+    "/api/host/venues/{id}/preview": {
+      "get": {
+        "operationId": "PreviewVenueListing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenuePreviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "How the listing will look to guests, plus what is missing before submission",
+        "tags": [
+          "Host venues"
+        ]
+      }
+    },
+    "/api/host/venues/{id}/submit": {
+      "post": {
+        "operationId": "SubmitVenueForReview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueDraftResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "summary": "Send a complete draft to an admin for review; requires If-Match",
+        "tags": [
+          "Host venues"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/bookings": {
+      "get": {
+        "operationId": "GetHostBookingBoard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostBookingBoardResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Reservations at one of the host\u0027s venues for local dates from..from\u002Bdays-1 (default today, 7 days, at most 31)",
+        "tags": [
+          "Host bookings"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/policies": {
+      "get": {
+        "operationId": "ListVenuePolicies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "The venue\u0027s policies with their current version",
+        "tags": [
+          "Host policies"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/policies/{kind}": {
+      "get": {
+        "operationId": "GetVenuePolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyVersionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Current version of one policy, with its passages",
+        "tags": [
+          "Host policies"
+        ]
+      },
+      "put": {
+        "operationId": "PublishVenuePolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishPolicyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishPolicyResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishPolicyResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Publish a new version on top of baseVersion; identical text \u2192 200 created false",
+        "tags": [
+          "Host policies"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/policies/{kind}/versions": {
+      "get": {
+        "operationId": "ListVenuePolicyVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyVersionSummaryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Every published version of one policy, newest first",
+        "tags": [
+          "Host policies"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/policies/{kind}/versions/{version}": {
+      "get": {
+        "operationId": "GetVenuePolicyVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyVersionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "One published version with its passages",
+        "tags": [
+          "Host policies"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/pricing": {
+      "get": {
+        "operationId": "GetVenuePricing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenuePricingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Currency, ordered price rules, service fee and demo tax, with an ETag",
+        "tags": [
+          "Host pricing"
+        ]
+      },
+      "put": {
+        "operationId": "ReplaceVenuePricing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVenuePricingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenuePricingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "412": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "summary": "Replace the venue\u0027s pricing; requires If-Match (\u00220\u0022 before the first save)",
+        "tags": [
+          "Host pricing"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/rooms": {
+      "get": {
+        "operationId": "ListHostRooms",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HostRoomResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "The venue\u0027s rooms with a summary of each schedule",
+        "tags": [
+          "Host inventory"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/rooms/{roomId}/schedule": {
+      "get": {
+        "operationId": "GetRoomSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roomId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomScheduleResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Weekly opening rules and dated exceptions, in the venue\u0027s local time, with an ETag",
+        "tags": [
+          "Host inventory"
+        ]
+      },
+      "put": {
+        "operationId": "ReplaceRoomSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roomId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoomScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomScheduleResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "412": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "summary": "Replace the room\u0027s rules and exceptions; requires If-Match",
+        "tags": [
+          "Host inventory"
+        ]
+      }
+    },
+    "/api/host/venues/{venueId}/rooms/{roomId}/slots": {
+      "get": {
+        "operationId": "ListRoomSlots",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roomId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomSlotsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Slot candidates for local dates from..to (inclusive, at most 62 days); not a reservation",
+        "tags": [
+          "Host inventory"
+        ]
+      }
+    },
+    "/api/info": {
+      "get": {
+        "operationId": "GetServiceInfo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceInfo"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Service name and version",
+        "tags": [
+          "VenueFlow.Api"
+        ]
+      }
+    },
+    "/api/quotes": {
+      "post": {
+        "operationId": "CreateQuote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Save a quote snapshot for the signed-in guest",
+        "tags": [
+          "Quotes"
+        ]
+      }
+    },
+    "/api/quotes/preview": {
+      "post": {
+        "operationId": "PreviewQuote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Price breakdown for one slot and party size; nothing is stored",
+        "tags": [
+          "Quotes"
+        ]
+      }
+    },
+    "/api/quotes/{quoteId}": {
+      "get": {
+        "operationId": "GetQuote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quoteId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "One of the signed-in guest\u0027s saved quotes, unchanged since it was issued",
+        "tags": [
+          "Quotes"
+        ]
+      }
+    },
+    "/api/search/parse-intent": {
+      "post": {
+        "operationId": "ParseSearchIntent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseIntentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParseIntentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Suggested, editable search filters from a guest sentence; never availability, prices or bookings",
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/venues": {
+      "get": {
+        "operationId": "SearchVenues",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "city",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "guests",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueSearchResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Published venues filtered by city, party size and (optionally) a date with bookable slots; paginated",
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/venues/cities": {
+      "get": {
+        "operationId": "ListVenueCities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Cities that have at least one published venue, for the search form",
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/venues/{venueId}": {
+      "get": {
+        "operationId": "GetPublishedVenue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "A published venue with its rooms",
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/venues/{venueId}/availability": {
+      "get": {
+        "operationId": "GetVenueAvailability",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "guests",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueAvailabilityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Bookable, priced slots of a published venue on one local date for a party size",
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/venues/{venueId}/policies": {
+      "get": {
+        "operationId": "GetPublishedVenuePolicies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyVersionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Current policy texts of a published venue",
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/venues/{venueId}/policy-questions": {
+      "post": {
+        "operationId": "AskVenuePolicyQuestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venueId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyQuestionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyQuestionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Answer from the venue\u0027s published policies with checked citations, or no_answer with the passages",
+        "tags": [
+          "Discovery"
+        ]
+      }
+    },
+    "/api/waitlist": {
+      "get": {
+        "operationId": "ListMyWaitlistEntries",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WaitlistEntryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "The signed-in guest\u0027s waitlist entries, newest first; at most 100",
+        "tags": [
+          "Waitlist"
+        ]
+      },
+      "post": {
+        "operationId": "JoinWaitlist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinWaitlistRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntryResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Queue for a sold-out slot with a saved quote (Idempotency-Key header required)",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    },
+    "/api/waitlist-offers/{offerId}/accept": {
+      "post": {
+        "operationId": "AcceptWaitlistOffer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Turn a pending offer into a booking (Idempotency-Key header required)",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    },
+    "/api/waitlist-offers/{offerId}/decline": {
+      "post": {
+        "operationId": "DeclineWaitlistOffer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offerId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Turn a pending offer down; the seats go to the next guest. Repeating it returns the entry again",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    },
+    "/api/waitlist/{entryId}": {
+      "get": {
+        "operationId": "GetWaitlistEntry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistEntryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "One of the guest\u0027s waitlist entries with its place in the queue and latest offer",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "VenueFlow.Api"
+    },
+    {
+      "name": "Discovery"
+    },
+    {
+      "name": "Operations"
+    },
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Host venues"
+    },
+    {
+      "name": "Host inventory"
+    },
+    {
+      "name": "Host pricing"
+    },
+    {
+      "name": "Host policies"
+    },
+    {
+      "name": "Quotes"
+    },
+    {
+      "name": "Bookings"
+    },
+    {
+      "name": "Waitlist"
+    },
+    {
+      "name": "Host bookings"
+    }
+  ]
+}

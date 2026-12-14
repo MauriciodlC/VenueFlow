@@ -179,7 +179,7 @@ internal static class QuoteEndpoints
             {
                 throw new DomainException(
                     "currency_mismatch",
-                    $"This venue now prices in {pricing.Currency}, not {request.Currency.Trim().ToUpperInvariant()}. Review the new price before continuing.");
+                    $"This venue now prices in {pricing.Currency}, not in the currency you were shown. Review the new price before continuing.");
             }
 
             var quote = PriceCalculator.Quote(

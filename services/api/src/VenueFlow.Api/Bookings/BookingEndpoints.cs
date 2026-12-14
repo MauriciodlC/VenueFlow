@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using VenueFlow.Api.Auth;
 using VenueFlow.Api.Http;
@@ -6,6 +7,7 @@ using VenueFlow.Domain;
 using VenueFlow.Domain.Bookings;
 using VenueFlow.Domain.Pricing;
 using VenueFlow.Infrastructure.Bookings;
+using VenueFlow.Infrastructure.Operations;
 using VenueFlow.Infrastructure.Persistence;
 
 namespace VenueFlow.Api.Bookings;
@@ -145,6 +147,7 @@ internal static class BookingEndpoints
             return Results.Unauthorized();
         }
 
+        var started = Stopwatch.GetTimestamp();
         BookingOutcome outcome;
         try
         {
@@ -152,8 +155,11 @@ internal static class BookingEndpoints
         }
         catch (DomainException error)
         {
+            VenueFlowMetrics.RecordConfirm("refused", started);
             return ApiProblems.FromDomain(error);
         }
+
+        VenueFlowMetrics.RecordConfirm(outcome.Replayed ? "replayed" : "created", started);
 
         var response = BookingWire.ToResponse(outcome.Booking, await QuoteAsync(db, outcome.Booking.QuoteId, cancellationToken));
         if (outcome.Replayed)

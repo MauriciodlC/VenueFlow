@@ -28,7 +28,9 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.NotNull(info);
         Assert.Equal("venueflow-api", info.Name);
-        Assert.Matches(@"^\d+\.\d+\.\d+$", info.Version);
+        // Semantic version with an optional pre-release suffix; never build metadata.
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", info.Version);
+        Assert.Equal("v1", info.ApiContract);
     }
 
     [Fact]

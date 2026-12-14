@@ -11,6 +11,8 @@ Walks the guest path a release must not break, using only the standard library:
   6. the booking reads back confirmed; the guest cancels it and the seat is free again
   7. the natural-language search box fails safely: with the model off it answers
      503 intent_unavailable (or 200 with the mock) and booking above still worked
+  8. the guest is refused the operations status; the admin reads it and the
+     alerts are printed (--require-ops-ok fails on any alert, --admin '' skips it)
 
 It books and cancels one real seat, so it only runs against a demo-seeded staging
 database. Usage:
@@ -191,14 +193,29 @@ def run(args: argparse.Namespace, password: str) -> None:
     else:
         check(status == 200 and intent.get("verifiedAvailability") is False, "model on: suggestions are marked unverified")
 
+    status, _, _ = web.call("GET", "/api/admin/operations/status")
+    check(status == 403, "guest is refused the operations status")
+
     status, _, _ = web.call("POST", "/api/auth/logout")
     check(status in (200, 204), "guest signs out")
+
+    if args.admin:
+        status, _, _ = web.call("POST", "/api/auth/login", {"email": args.admin, "password": password})
+        check(status == 200, "admin signs in")
+        status, ops, headers = web.call("GET", "/api/admin/operations/status")
+        check(status == 200 and ops.get("status") in ("ok", "alert") and headers.get("Cache-Control") == "no-store", "operations status answers")
+        alerts = ", ".join(f"{alert['code']}={alert['count']}" for alert in ops.get("alerts", [])) or "none"
+        check(ops["status"] == "ok" or not args.require_ops_ok, f"operations status is {ops['status']} (alerts: {alerts})")
+        status, _, _ = web.call("POST", "/api/auth/logout")
+        check(status in (200, 204), "admin signs out")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("base_url", help="public web origin, e.g. https://staging.example.com")
     parser.add_argument("--guest", default="guest@example.test", help="demo guest account (default: %(default)s)")
+    parser.add_argument("--admin", default="admin@example.test", help="demo admin account for the operations status; empty skips it (default: %(default)s)")
+    parser.add_argument("--require-ops-ok", action="store_true", help="fail when the operations status reports an alert")
     parser.add_argument(
         "--plain-http-origin", help="where plain HTTP is answered (default: http://<host of base_url>); for local edges on other ports"
     )

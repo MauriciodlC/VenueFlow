@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace VenueFlow.Infrastructure.Operations;
 
@@ -17,7 +19,24 @@ public sealed class OperationsPass(IServiceScopeFactory scopes, OperationsOption
     // A safety stop for the sweep: holds are created far slower than a batch clears them.
     private const int MaxHoldBatchesPerPass = 50;
 
+    /// <summary>Runs one pass and records it in <see cref="VenueFlowMetrics"/> (also when it throws).</summary>
     public async Task<OperationsPassResult> RunAsync(CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        try
+        {
+            var result = await RunPassAsync(cancellationToken);
+            VenueFlowMetrics.RecordPass(result, Stopwatch.GetElapsedTime(started));
+            return result;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            VenueFlowMetrics.RecordFailedPass(Stopwatch.GetElapsedTime(started));
+            throw;
+        }
+    }
+
+    private async Task<OperationsPassResult> RunPassAsync(CancellationToken cancellationToken)
     {
         var expired = 0;
         for (var batch = 0; batch < MaxHoldBatchesPerPass; batch++)
@@ -68,6 +87,8 @@ public static class OperationsServiceCollectionExtensions
         services.AddScoped<WaitlistSweeper>();
         services.AddScoped<OutboxRelay>();
         services.AddSingleton<OperationsPass>();
+        services.AddScoped<OperationsMonitor>();
+        services.TryAddSingleton(new MonitoringOptions());
         return services;
     }
 }

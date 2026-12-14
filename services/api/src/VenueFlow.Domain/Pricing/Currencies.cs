@@ -30,7 +30,7 @@ public static class Currencies
         {
             throw new DomainException(
                 "currency_unsupported",
-                $"'{normalized}' is not a supported currency ({string.Join(", ", Exponents.Keys.Order(StringComparer.Ordinal))}).");
+                $"That is not a supported currency ({string.Join(", ", Exponents.Keys.Order(StringComparer.Ordinal))}).");
         }
 
         return normalized;
