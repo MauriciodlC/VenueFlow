@@ -118,3 +118,6 @@ Waitlist entries and offers of another guest are covered in
 `WaitlistEndpointTests`; cross-host venue edits in
 `VenueAccessAndTransitionTests`, `RoomScheduleEndpointTests`,
 `HostPricingEndpointTests` and `PolicyEndpointTests`.
+
+Hostile input on every route and a 50-client attack on one slot are covered in
+[input-and-attack-tests.md](input-and-attack-tests.md).

@@ -40,6 +40,10 @@ var trustedProxyHops = DeploymentSettings.TrustedProxyHops(builder.Configuration
 builder.Services.AddVenueFlowPersistence(postgres);
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
+// A body that can't be read as the endpoint's request type is a plain 400
+// problem in every environment: no exception, stack trace or parser message
+// (which can quote the caller's input) in the response, Development included.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Session cookie for the Vue app (same origin through the Vite proxy). API
@@ -191,6 +195,12 @@ if (trustedProxyHops > 0)
         });
 }
 
+// Every answer is JSON (or empty); browsers must not sniff it into HTML.
+app.Use((context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    return next(context);
+});
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();

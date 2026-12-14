@@ -237,7 +237,7 @@ public sealed class Venue
             || !TimeZoneInfo.TryFindSystemTimeZoneById(trimmed, out var zone)
             || !zone.HasIanaId)
         {
-            throw new DomainException("time_zone_invalid", $"'{trimmed}' is not a known IANA timezone.");
+            throw new DomainException("time_zone_invalid", "That is not a known IANA timezone (for example Europe/Madrid).");
         }
 
         return trimmed;
