@@ -56,6 +56,9 @@ builder.Services
             : CookieSecurePolicy.Always;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
+        // The cookie carries the role it was issued with; every request checks
+        // the account still exists with that role (else the session ends).
+        options.Events.OnValidatePrincipal = SessionValidation.ValidateAsync;
         options.Events.OnRedirectToLogin = context =>
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -171,7 +174,7 @@ if (args.Contains("ops-once", StringComparer.Ordinal))
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 if (trustedProxyHops > 0)
@@ -198,17 +201,18 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
     Predicate = _ => false,
     ResponseWriter = HealthResponse.WriteAsync,
-});
+}).AllowAnonymous();
 
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains(HealthTags.Ready),
     ResponseWriter = HealthResponse.WriteAsync,
-});
+}).AllowAnonymous();
 
 app.MapGet("/api/info", () => new ServiceInfo("venueflow-api", ServiceInfo.CurrentVersion))
     .WithName("GetServiceInfo")
     .WithSummary("Service name and version")
+    .AllowAnonymous()
     .Produces<ServiceInfo>();
 
 app.MapAuthEndpoints();
