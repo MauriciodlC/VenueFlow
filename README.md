@@ -102,3 +102,5 @@ Details, demo data and tests: [docs/setup/getting-started.md](docs/setup/getting
 - [Capacity invariants](docs/domain/capacity-invariants.md)
 - [ADR 0001: Vue + .NET modular monolith](docs/adr/0001-vue-dotnet-modular-monolith.md)
 - [Staging: rollout, smoke test, rollback and data reset](docs/ops/staging.md)
+- [Release acceptance checklist](docs/release/acceptance-checklist.md) and [v1 API freeze](docs/release/api-freeze.md)
+- [Changelog](CHANGELOG.md)

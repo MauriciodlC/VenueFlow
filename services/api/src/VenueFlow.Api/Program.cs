@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -219,7 +220,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
     ResponseWriter = HealthResponse.WriteAsync,
 }).AllowAnonymous();
 
-app.MapGet("/api/info", () => new ServiceInfo("venueflow-api", ServiceInfo.CurrentVersion))
+app.MapGet("/api/info", () => new ServiceInfo("venueflow-api", ServiceInfo.CurrentVersion, ServiceInfo.CurrentApiContract))
     .WithName("GetServiceInfo")
     .WithSummary("Service name and version")
     .AllowAnonymous()
@@ -239,11 +240,31 @@ app.MapHostBookingEndpoints();
 
 await app.RunAsync();
 
-/// <summary>Basic service metadata used by the web client and smoke checks.</summary>
-public sealed record ServiceInfo(string Name, string Version)
+/// <summary>
+/// Basic service metadata used by the web client and smoke checks.
+/// <c>Version</c> is the release (semantic version, pre-release suffix kept);
+/// <c>ApiContract</c> names the frozen HTTP contract the build serves
+/// (<c>docs/release/openapi-v1.json</c>).
+/// </summary>
+public sealed record ServiceInfo(string Name, string Version, string ApiContract)
 {
-    public static string CurrentVersion { get; } =
-        typeof(ServiceInfo).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    public const string CurrentApiContract = "v1";
+
+    public static string CurrentVersion { get; } = ReadVersion();
+
+    private static string ReadVersion()
+    {
+        var informational = typeof(ServiceInfo).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (string.IsNullOrWhiteSpace(informational))
+        {
+            return typeof(ServiceInfo).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        }
+
+        // Build metadata ("+<commit>") is not part of the release version.
+        var plus = informational.IndexOf('+', StringComparison.Ordinal);
+        return plus < 0 ? informational : informational[..plus];
+    }
 }
 
 public partial class Program;
