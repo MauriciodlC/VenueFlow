@@ -898,6 +898,95 @@
         ],
         "type": "object"
       },
+      "OperationsAlertResponse": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "count",
+          "message"
+        ],
+        "type": "object"
+      },
+      "OperationsStatusResponse": {
+        "properties": {
+          "activeHolds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/OperationsAlertResponse"
+            },
+            "type": "array"
+          },
+          "checkedAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "oldestDueOutboxSeconds": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "outboxDue": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "outboxParked": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "outboxPending": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "outboxRetrying": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "overdueWaitlistOffers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pendingWaitlistOffers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "strandedHolds": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "checkedAtUtc",
+          "activeHolds",
+          "strandedHolds",
+          "pendingWaitlistOffers",
+          "overdueWaitlistOffers",
+          "outboxPending",
+          "outboxDue",
+          "outboxRetrying",
+          "outboxParked",
+          "oldestDueOutboxSeconds",
+          "alerts"
+        ],
+        "type": "object"
+      },
       "ParseIntentRequest": {
         "nullable": true,
         "properties": {
@@ -2673,6 +2762,27 @@
   },
   "openapi": "3.0.1",
   "paths": {
+    "/api/admin/operations/status": {
+      "get": {
+        "operationId": "GetOperationsStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationsStatusResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Background work state and alerts (admins only)",
+        "tags": [
+          "Operations"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "Login",
@@ -5160,6 +5270,9 @@
     },
     {
       "name": "Discovery"
+    },
+    {
+      "name": "Operations"
     },
     {
       "name": "Auth"

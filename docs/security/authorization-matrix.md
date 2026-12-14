@@ -12,13 +12,14 @@ calls every route as each of the five callers to check the answers.
 | signed out | no session cookie, or one the API no longer accepts |
 | guest | session of a `Guest` account — the only role that quotes, holds, books and joins waitlists |
 | host | session of a `Host` account — manages its own venues |
-| staff, admin | sessions exist, but no route is reserved for them yet; they reach only `public` and `signed-in` routes |
+| admin | session of an `Admin` account — reads the operations status ([monitoring](../ops/monitoring.md)) |
+| staff | sessions exist, but no route is reserved for them yet; they reach only `public` and `signed-in` routes |
 
 Access values in the table:
 
 - `public` — anyone, also signed out (`AllowAnonymous()`).
 - `signed-in` — any account.
-- `guest` / `host` — that role only (policies in `Auth/AuthPolicies.cs`).
+- `guest` / `host` / `admin` — that role only (policies in `Auth/AuthPolicies.cs`).
 
 ## Rules
 
@@ -47,6 +48,7 @@ Access values in the table:
 <!-- routes:start -->
 | Method | Route | Access | Records reachable |
 |---|---|---|---|
+| GET | `/api/admin/operations/status` | admin | counts only, no records |
 | POST | `/api/auth/login` | public | — |
 | POST | `/api/auth/logout` | public | — |
 | GET | `/api/auth/me` | signed-in | the session's own account |
@@ -103,7 +105,7 @@ Access values in the table:
 
 `services/api/tests/VenueFlow.Tests/Api/AuthorizationAuditTests.cs`:
 
-- every mapped route declares `public`, `signed-in`, `guest` or `host`;
+- every mapped route declares `public`, `signed-in`, `guest`, `host` or `admin`;
 - this table equals the mapped routes;
 - each route (route values filled with unknown ids, an empty JSON body) is
   called signed out and as guest, host, staff and admin: callers outside the

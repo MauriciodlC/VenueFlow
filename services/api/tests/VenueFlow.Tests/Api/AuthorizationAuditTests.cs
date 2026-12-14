@@ -92,7 +92,7 @@ public sealed class AuthorizationAuditTests(BookingApiFactory factory) : IClassF
 
         Assert.NotEmpty(routes);
         Assert.DoesNotContain(routes, route => route.Access == RouteInventory.Undeclared);
-        Assert.All(routes, route => Assert.Contains(route.Access, new[] { RouteInventory.Public, RouteInventory.SignedIn, "guest", "host" }));
+        Assert.All(routes, route => Assert.Contains(route.Access, new[] { RouteInventory.Public, RouteInventory.SignedIn, "guest", "host", "admin" }));
     }
 
     [Fact]

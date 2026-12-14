@@ -11,6 +11,9 @@ internal static class AuthPolicies
     /// <summary>Signed-in guest accounts: the only role that requests quotes and books.</summary>
     public const string Guest = "guest";
 
+    /// <summary>Signed-in admin accounts: operations monitoring.</summary>
+    public const string Admin = "admin";
+
     /// <summary>
     /// Deny by default: an endpoint (or unknown path) without its own
     /// authorization metadata needs a signed-in user. Public routes opt out
@@ -21,5 +24,6 @@ internal static class AuthPolicies
         options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
         options.AddPolicy(Host, policy => policy.RequireAuthenticatedUser().RequireRole(nameof(UserRole.Host)));
         options.AddPolicy(Guest, policy => policy.RequireAuthenticatedUser().RequireRole(nameof(UserRole.Guest)));
+        options.AddPolicy(Admin, policy => policy.RequireAuthenticatedUser().RequireRole(nameof(UserRole.Admin)));
     }
 }

@@ -5,6 +5,19 @@ the HTTP contract is versioned separately (see [docs/release/api-freeze.md](docs
 
 ## [Unreleased]
 
+### Operations
+
+- `GET /api/admin/operations/status` (admins only): counts of active and
+  stranded holds, waitlist offers, pending/due/retrying/parked outbox events, and
+  alerts `stranded_holds`, `overdue_waitlist_offers`, `outbox_backlog`,
+  `outbox_parked` with thresholds in the `Monitoring` settings. Additive to the
+  v1 contract.
+- Meter `VenueFlow`: confirmation duration by outcome, operations pass duration,
+  expired holds, waitlist offers and outbox deliveries by result.
+- `scripts/staging_smoke.py` reads the operations status as the demo admin
+  (`--require-ops-ok`, `--admin`).
+- [docs/ops/monitoring.md](docs/ops/monitoring.md): alerts, actions, settings and metrics.
+
 ## [1.0.0-rc.1] - 2026-12-14
 
 First release candidate. The v1 HTTP contract is frozen; what is still missing

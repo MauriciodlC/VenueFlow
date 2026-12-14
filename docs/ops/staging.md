@@ -113,8 +113,10 @@ only) goes through the public origin: web health and headers, HTTP → HTTPS
 redirect, HSTS from the API, `/api/info` through the proxy, search → availability
 → a free slot, guest sign-in, quote → hold (seat taken) → confirm → replayed
 confirm → read back → cancel (seat free again) → history, then the search box with
-the model off (`503 intent_unavailable`) or on (`verifiedAvailability: false`), and
-sign-out. It books and cancels one real seat ten or more days ahead (full-refund
+the model off (`503 intent_unavailable`) or on (`verifiedAvailability: false`),
+the guest refused the operations status, sign-out, and the demo admin reading the
+[operations status](monitoring.md) (alerts printed; `--require-ops-ok` fails on
+any, `--admin ''` skips it). It books and cancels one real seat ten or more days ahead (full-refund
 window), so only run it against demo data. Exit code 0 = all passed, 1 = first
 failed check, 2 = bad usage.
 
@@ -178,6 +180,9 @@ steps:
 - `staging_smoke.py` through the edge: **22 checks passed**. The worker published
   the `booking.confirmed` and `booking.cancelled` outbox events of the smoke
   booking (attempt 1) and stopped cleanly on SIGTERM.
+- 2026-12-14, same stack with the release candidate build: **27 checks passed**
+  with `--require-ops-ok` (operations status `ok` after the smoke booking). The
+  self-signed edge certificate from 2026-12-10 had expired and was reissued.
 - Calling the API directly over plain HTTP: `/api/info` → `307` to HTTPS,
   `/health/ready` → `200` (database and Redis healthy).
 

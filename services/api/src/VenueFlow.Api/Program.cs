@@ -89,6 +89,10 @@ builder.Services.AddPolicyAssistant(searchIntent);
 // Background work (section Operations): hold-expiry sweep and outbox relay.
 // IntervalSeconds 0 turns the timer off; `dotnet run -- ops-once` runs one pass.
 var operations = builder.Configuration.GetSection("Operations").Get<OperationsOptions>() ?? new OperationsOptions();
+// Alert thresholds for GET /api/admin/operations/status (section Monitoring).
+var monitoring = builder.Configuration.GetSection("Monitoring").Get<MonitoringOptions>() ?? new MonitoringOptions();
+monitoring.Validate();
+builder.Services.AddSingleton(monitoring);
 builder.Services.AddOperations(operations);
 if (operations.IntervalSeconds > 0 && !args.Any(arg => arg is "seed" or "ops-once" or "migrate"))
 {
@@ -237,6 +241,7 @@ app.MapQuoteEndpoints();
 app.MapBookingEndpoints();
 app.MapWaitlistEndpoints();
 app.MapHostBookingEndpoints();
+app.MapOperationsStatusEndpoints();
 
 await app.RunAsync();
 
